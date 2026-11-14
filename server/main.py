@@ -47,6 +47,8 @@ class ParquesServer(LobbyMixin, InitialRollMixin, GameSetupMixin,
         self.stats = StatsDB(os.getenv("DATABASE_URL")
                              or os.getenv("STATS_DB_PATH", _DEFAULT_DB))
         self.throttle = LoginThrottle()     # anti fuerza bruta del PIN
+        log.info("Base de estadísticas: %s", "PostgreSQL (DATABASE_URL)"
+                 if self.stats.backend == "postgres" else "SQLite local")
         self.sessions: list[dict] = []        # todas las conexiones abiertas
         self.clients: dict[str, dict] = {}    # username → sesión registrada
         self._lock = threading.Lock()         # protege sessions/clients

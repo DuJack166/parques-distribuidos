@@ -79,9 +79,12 @@ class Database:
         if self.dialect == "postgres":
             import psycopg  # dependencia solo necesaria con DATABASE_URL
             from psycopg.rows import dict_row
+            # prepare_threshold=None: compatible con los poolers en modo
+            # transacción de Neon (-pooler) y Supabase (Supavisor).
             self._conn = psycopg.connect(self.target, autocommit=True,
                                          row_factory=dict_row,
-                                         connect_timeout=10)
+                                         connect_timeout=10,
+                                         prepare_threshold=None)
             return
         folder = os.path.dirname(self.target)
         if self.target != ":memory:" and folder:
