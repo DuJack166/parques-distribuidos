@@ -1,0 +1,3 @@
+# Alias histórico (Dockerfile / AWS): mismas dependencias que requirements.txt.
+# Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
+-r requirements.txt

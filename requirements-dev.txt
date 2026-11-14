@@ -1,0 +1,5 @@
+# Dependencias de desarrollo: servidor + pruebas + cliente de escritorio pygame.
+# Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
+-r requirements.txt
+pytest==8.3.3
+pygame==2.6.1

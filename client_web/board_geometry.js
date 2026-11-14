@@ -1,0 +1,121 @@
+// Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
+// client_web/board_geometry.js – Coordenadas calibradas sobre board_bg.png (1257×1176).
+// Las medidas se tomaron de las líneas negras de la imagen (script de muestreo de
+// píxeles). Numeración idéntica a server/board_rules.py (SPEC.md §1).
+"use strict";
+
+const BOARD_W = 1257, BOARD_H = 1176;
+const JAIL = -1, GOAL = 100;
+const COLORS = {red: "#e0352b", yellow: "#f2cf1d", blue: "#2f4fe0", green: "#22a447"};
+const COLOR_ES = {red: "Rojo", yellow: "Amarillo", blue: "Azul", green: "Verde"};
+const SEATS = ["red", "yellow", "blue", "green"];
+const EXITS = {red: 0, yellow: 17, blue: 34, green: 51};
+const HENTRY = {red: 63, yellow: 12, blue: 29, green: 46};
+const HBASE = {red: 200, green: 300, yellow: 400, blue: 500};
+const SAFE_SQUARES = new Set([0, 17, 34, 51, 7, 12, 24, 29, 41, 46, 58, 63]);
+
+// ── Ejes medidos ────────────────────────────────────────────────────
+const XL = 447.5, XM = 627.5, XR = 808;          // carriles de brazos verticales
+const YT = 418, YM = 583.5, YB = 750.5;          // carriles de brazos horizontales
+const ROW_TOP = [27, 78, 127, 175, 223];          // brazo superior, de afuera hacia adentro
+const ROW_BOT = [1149.5, 1097.5, 1047.5, 999, 949.5];
+const COL_LEFT = [28, 77.5, 126.5, 176, 230];     // brazo izquierdo, de afuera hacia adentro
+const COL_RIGHT = [1228, 1179, 1130.5, 1081, 1026];
+
+// Curvas: anillos elípticos (centro, semiejes de la línea media).
+// La imagen dibuja 5 cuñas por curva pero el SPEC exige 6 casillas
+// entre Salida y Seguro: se reparten 6 posiciones a lo largo del arco.
+function curve(cx, cy, sx, sy, ry, reverse) {
+  const pts = [];
+  for (let i = 0; i < 6; i++) {
+    const t = (i + 0.5) * Math.PI / 12;  // 7.5°, 22.5°, … 82.5°
+    pts.push([cx + sx * 188.5 * Math.cos(t), cy + sy * ry * Math.sin(t)]);
+  }
+  return reverse ? pts.reverse() : pts;
+}
+
+// ── 68 casillas perimetrales [x, y, orientación] ────────────────────
+// 'h' = celda ancha (fichas apiladas en fila), 'v' = celda alta, 'c' = curva
+function buildTrack() {
+  const T = new Array(68);
+  const put = (i, x, y, o) => { T[i] = [x, y, o]; };
+  // Rojo: 64-67 bajando por el carril izq. del brazo superior, 0 = SALIDA
+  [64, 65, 66, 67, 0].forEach((p, k) => put(p, XL, ROW_TOP[k], "h"));
+  curve(259, 247, 1, 1, 171, false).forEach(([x, y], k) => put(1 + k, x, y, "c"));
+  [7, 8, 9, 10, 11].forEach((p, k) => put(p, COL_LEFT[4 - k], YT, "v"));
+  put(12, 27.5, YM, "v");                                   // seguro amarillo
+  [13, 14, 15, 16, 17].forEach((p, k) => put(p, COL_LEFT[k], YB, "v"));
+  curve(259, 924, 1, -1, 173.5, true).forEach(([x, y], k) => put(18 + k, x, y, "c"));
+  [24, 25, 26, 27, 28].forEach((p, k) => put(p, XL, ROW_BOT[4 - k], "h"));
+  put(29, XM, 1149.5, "h");                                 // seguro azul
+  [30, 31, 32, 33, 34].forEach((p, k) => put(p, XR, ROW_BOT[k], "h"));
+  curve(996, 924, -1, -1, 173.5, false).forEach(([x, y], k) => put(35 + k, x, y, "c"));
+  [41, 42, 43, 44, 45].forEach((p, k) => put(p, COL_RIGHT[4 - k], YB, "v"));
+  put(46, 1228, YM, "v");                                   // seguro verde
+  [47, 48, 49, 50, 51].forEach((p, k) => put(p, COL_RIGHT[k], YT, "v"));
+  curve(996, 247, -1, 1, 171, true).forEach(([x, y], k) => put(52 + k, x, y, "c"));
+  [58, 59, 60, 61, 62].forEach((p, k) => put(p, XR, ROW_TOP[4 - k], "h"));
+  put(63, XM, 27, "h");                                     // seguro rojo
+  return T;
+}
+const TRACK = buildTrack();
+
+// ── Pasillos de color (offset 1..7, desde la entrada hacia el centro) ──
+const HALL = {
+  red:    [78, 127.5, 176, 224, 271, 318, 367].map(y => [XM, y, "h"]),
+  blue:   [1097.5, 1047.5, 999, 949.5, 900.5, 854.5, 807.5].map(y => [XM, y, "h"]),
+  yellow: [77, 126, 176, 230, 285, 337, 391.5].map(x => [x, YM, "v"]),
+  green:  [1178.5, 1130.5, 1080.5, 1025.5, 970, 917.5, 863].map(x => [x, YM, "v"]),
+};
+
+// ── Cárceles (centro de cada círculo, una ficha por círculo) ────────
+const JAILS = {
+  red:    [[91, 94], [248, 94], [89, 243], [248, 243]],
+  green:  [[1007, 94], [1163, 94], [1007, 243], [1164, 243]],
+  yellow: [[89, 934], [248, 934], [89, 1087], [248, 1087]],
+  blue:   [[1008, 934], [1164, 934], [1006, 1085], [1164, 1085]],
+};
+
+// ── Meta: círculo UTP central (627, 588); un grupo por color ─────────
+const GOAL_XY = {red: [627, 470], yellow: [510, 588], blue: [627, 706], green: [744, 588]};
+
+/** Celda [x, y, orientación] donde se dibuja la ficha `idx` de `color`. */
+function cellOf(color, pos, idx) {
+  if (pos === JAIL) return [...JAILS[color][idx], "j"];
+  if (pos === GOAL) return [...GOAL_XY[color], "g"];
+  if (pos >= 200) {
+    const o = pos % 100;
+    return o >= 1 && o <= 7 ? HALL[color][o - 1] : [627, 588, "g"];
+  }
+  return TRACK[pos] || [627, 588, "g"];
+}
+
+/** Espejo exacto de board_rules.compute_destination (solo para la UI). */
+function computeDest(color, origin, dv) {
+  if (origin === JAIL || origin === GOAL || dv <= 0) return null;
+  const step = s => (s === 8 ? GOAL : s > 8 ? null : HBASE[color] + s);
+  if (origin >= 200) return step(origin % 100 + dv);
+  const s2e = (HENTRY[color] - origin + 68) % 68;
+  if (s2e === 0) return step(dv);
+  if (s2e < dv) return step(dv - s2e);
+  return (origin + dv) % 68;
+}
+
+/** Jugadas posibles {dest, dv} para una ficha con los dados pendientes. */
+function legalDestsFor(color, pos, remaining, rolledDice) {
+  const out = [];
+  if (!remaining || !remaining.length) return out;
+  if (pos === JAIL) {
+    const d = rolledDice || [];
+    if (remaining.length === 2 && d[0] === d[1])
+      out.push({dest: EXITS[color], dv: d[0] + d[1]});
+    return out;
+  }
+  const values = [...new Set(remaining)];
+  if (remaining.length === 2) values.push(remaining[0] + remaining[1]);
+  for (const dv of values) {
+    const dest = computeDest(color, pos, dv);
+    if (dest !== null && !out.some(o => o.dest === dest)) out.push({dest, dv});
+  }
+  return out;
+}

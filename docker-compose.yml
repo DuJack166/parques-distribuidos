@@ -1,0 +1,43 @@
+# Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
+# Sistema completo: servidor TCP (sockets + threading) + gateway web en :8000.
+# Uso:  docker compose up -d --build   →   http://<host>:8000
+services:
+  tcp-server:
+    build: .
+    image: parques-distribuido:latest
+    command: ["python", "-m", "server.main"]
+    environment:
+      TCP_PORT: "65432"
+      STATS_DB_PATH: /data/stats.db
+    volumes:
+      - stats-data:/data
+    expose:
+      - "65432"            # solo red interna de Docker, no se publica
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import socket; socket.create_connection(('127.0.0.1', 65432), 2)"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  web-gateway:
+    build: .                # misma imagen (capas en caché); evita intentar un pull
+    image: parques-distribuido:latest
+    command: ["uvicorn", "server.web_gateway:app", "--host", "0.0.0.0", "--port", "8000", "--proxy-headers"]
+    environment:
+      TCP_HOST: tcp-server
+      TCP_PORT: "65432"
+    ports:
+      - "8000:8000"
+    depends_on:
+      tcp-server:
+        condition: service_healthy
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3)"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+volumes:
+  stats-data:

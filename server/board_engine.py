@@ -1,0 +1,219 @@
+# Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
+# server/board_engine.py – Motor del tablero de Parqués colombiano.
+"""
+Autoridad del servidor: toda validación de movimientos, dados,
+capturas y turnos reside aquí. El cliente solo pinta y arrastra.
+
+Geometría y ``compute_destination`` viven en ``server/board_rules.py``
+y se re-exportan aquí para mantener la API pública.
+"""
+from __future__ import annotations
+
+from server.board_rules import (  # noqa: F401  (re-exportados)
+    GOAL,
+    HALLWAY_LEN,
+    JAIL,
+    TOKENS_PER_PLAYER as _TOKENS_PER_PLAYER,
+    _ALL_SAFE,
+    _EXITS,
+    _HALLWAY_BASE,
+    _HALLWAY_ENTRY,
+    _SAFES,
+    compute_destination,
+    is_hallway_of,
+)
+
+
+class BoardEngine:
+    """Motor de reglas del tablero de Parqués (4 jugadores máximo)."""
+
+    COMMON_TRACK_SIZE: int = 68
+    HALLWAY_SIZE: int = HALLWAY_LEN
+
+    def __init__(self) -> None:
+        self._positions: dict[str, list[int]] = {}   # color → 4 posiciones
+        self._pairs_count: dict[str, int] = {}       # pares seguidos en turno
+        self._jail_attempts: dict[str, int] = {}     # intentos de cárcel
+        self.MAX_JAIL_ATTEMPTS: int = 3
+
+    # ── Registro de jugadores ───────────────────────────────────────
+
+    def add_player(self, color: str) -> None:
+        """Registra un jugador; sus 4 fichas inician en la cárcel."""
+        if color not in _EXITS:
+            raise ValueError(f"Color inválido: {color}")
+        self._positions[color] = [JAIL] * _TOKENS_PER_PLAYER
+        self._pairs_count[color] = 0
+        self._jail_attempts[color] = 0
+
+    def remove_player(self, color: str) -> None:
+        """Elimina un jugador (desconexión); sus fichas salen del tablero."""
+        self._positions.pop(color, None)
+        self._pairs_count.pop(color, None)
+        self._jail_attempts.pop(color, None)
+
+    # ── Consulta de estado ──────────────────────────────────────────
+
+    def get_positions(self, color: str) -> list[int]:
+        """Devuelve copia de las posiciones de las 4 fichas."""
+        return list(self._positions[color])
+
+    def get_all_positions(self) -> dict[str, list[int]]:
+        """Devuelve copia de las posiciones de todos los jugadores."""
+        return {c: list(ps) for c, ps in self._positions.items()}
+
+    def all_in_jail(self, color: str) -> bool:
+        """¿Todas las fichas de *color* están en la cárcel?"""
+        return all(p == JAIL for p in self._positions[color])
+
+    def none_on_board(self, color: str) -> bool:
+        """¿No tiene fichas en juego (todas en cárcel o meta, ≥1 en cárcel)?
+
+        En ese caso el jugador usa los 3 intentos para sacar pares.
+        """
+        ps = self._positions[color]
+        return JAIL in ps and all(p in (JAIL, GOAL) for p in ps)
+
+    def has_won(self, color: str) -> bool:
+        """¿Las 4 fichas de *color* llegaron a la Meta?"""
+        return color in self._positions and all(
+            p == GOAL for p in self._positions[color])
+
+    def hallway_start(self, color: str) -> int:
+        """Primera casilla del pasillo de color (base + 1)."""
+        return _HALLWAY_BASE[color] + 1
+
+    def is_safe_position(self, color: str, position: int) -> bool:
+        """¿La posición es inmune a capturas para esta ficha?"""
+        return position in _ALL_SAFE or is_hallway_of(color, position)
+
+    # ── Estado de turno ─────────────────────────────────────────────
+
+    def reset_turn_state(self, color: str) -> None:
+        """Reinicia pares consecutivos e intentos de cárcel (cambio de turno)."""
+        if color in self._positions:
+            self._pairs_count[color] = 0
+            self._jail_attempts[color] = 0
+
+    def get_jail_attempts_left(self, color: str) -> int:
+        """Devuelve cuántos intentos de salida de cárcel le quedan."""
+        return self.MAX_JAIL_ATTEMPTS - self._jail_attempts.get(color, 0)
+
+    # ── Salida de cárcel ────────────────────────────────────────────
+
+    def attempt_jail_exit(self, color: str, dice: tuple[int, int]) -> dict:
+        """Intenta sacar fichas de la cárcel con un tiro (todas en cárcel).
+
+        Con pares saca TODAS las fichas encarceladas a la Salida.
+        Devuelve ``released``, ``released_count``, ``turn_lost`` y
+        ``attempts_left``.
+        """
+        if dice[0] == dice[1]:
+            exit_sq = _EXITS[color]
+            released = 0
+            for i, pos in enumerate(self._positions[color]):
+                if pos == JAIL:
+                    self._positions[color][i] = exit_sq
+                    released += 1
+            self._jail_attempts[color] = 0
+            return {"released": released > 0, "released_count": released,
+                    "turn_lost": False,
+                    "attempts_left": self.MAX_JAIL_ATTEMPTS}
+
+        self._jail_attempts[color] += 1
+        turn_lost = self._jail_attempts[color] >= self.MAX_JAIL_ATTEMPTS
+        if turn_lost:
+            self._jail_attempts[color] = 0
+        attempts_left = 0 if turn_lost else (
+            self.MAX_JAIL_ATTEMPTS - self._jail_attempts[color])
+        return {"released": False, "released_count": 0,
+                "turn_lost": turn_lost, "attempts_left": attempts_left}
+
+    def exit_jail_token(self, color: str, token_index: int) -> dict:
+        """Saca UNA ficha de la cárcel a su Salida (pares con fichas mixtas).
+
+        La Salida es casilla protegida, por lo que nunca hay captura.
+        """
+        if self._positions[color][token_index] != JAIL:
+            return {"valid": False, "captured": False}
+        self._positions[color][token_index] = _EXITS[color]
+        return {"valid": True, "captured": False}
+
+    # ── Registro de dados (pares consecutivos) ──────────────────────
+
+    def register_dice_roll(self, color: str, dice: tuple[int, int]) -> dict:
+        """Registra un lanzamiento y evalúa pares consecutivos.
+
+        Returns ``extra_roll`` (el par da otro tiro) y ``crown_reward``
+        (3 pares seguidos → puede coronar una ficha).
+        """
+        if dice[0] != dice[1]:
+            self._pairs_count[color] = 0
+            return {"extra_roll": False, "crown_reward": False}
+
+        self._pairs_count[color] += 1
+        if self._pairs_count[color] >= 3:
+            self._pairs_count[color] = 0
+            return {"extra_roll": True, "crown_reward": True}
+        return {"extra_roll": True, "crown_reward": False}
+
+    # ── Coronar ficha (premio 3 pares) ──────────────────────────────
+
+    def crownable_tokens(self, color: str) -> list[int]:
+        """Índices de fichas que pueden coronarse (ni en cárcel ni en meta)."""
+        return [i for i, p in enumerate(self._positions[color])
+                if p not in (JAIL, GOAL)]
+
+    def crown_token(self, color: str, token_index: int) -> dict:
+        """Envía la ficha seleccionada directamente a la Meta."""
+        if self._positions[color][token_index] in (JAIL, GOAL):
+            return {"success": False, "reason": "Ficha no elegible"}
+        self._positions[color][token_index] = GOAL
+        return {"success": True}
+
+    # ── Movimiento validado ─────────────────────────────────────────
+
+    def move_token(self, color: str, token_index: int, origin: int,
+                   destination: int, dice_value: int) -> dict:
+        """Valida (con ``compute_destination``) y ejecuta un movimiento.
+
+        Returns ``valid`` y ``captured`` (¿se envió un rival a la cárcel?).
+        """
+        if not 0 <= token_index < _TOKENS_PER_PLAYER:
+            return {"valid": False, "captured": False}
+        if self._positions[color][token_index] != origin:
+            return {"valid": False, "captured": False}
+
+        expected = compute_destination(color, origin, dice_value)
+        if expected is None or expected != destination:
+            return {"valid": False, "captured": False}
+
+        self._positions[color][token_index] = destination
+        captured = False
+        if destination != GOAL:
+            captured = self._try_capture(color, destination)
+        return {"valid": True, "captured": captured}
+
+    def force_position(self, color: str, token_index: int,
+                       position: int) -> None:
+        """Coloca una ficha en una posición arbitraria (uso en tests)."""
+        self._positions[color][token_index] = position
+
+    # ── Lógica interna de captura ───────────────────────────────────
+
+    def _try_capture(self, moving_color: str, square: int) -> bool:
+        """Si hay fichas rivales en *square* y no es seguro, captúralas."""
+        if self.is_safe_position(moving_color, square):
+            return False
+        captured = False
+        for rival, positions in self._positions.items():
+            # Protección explícita: una ficha en su propio pasillo nunca
+            # puede ser capturada (aunque el destino no fuese seguro
+            # para quien mueve).
+            if rival == moving_color or is_hallway_of(rival, square):
+                continue
+            for i, pos in enumerate(positions):
+                if pos == square:
+                    positions[i] = JAIL
+                    captured = True
+        return captured

@@ -1,0 +1,8 @@
+# Dependencias de ejecución del servidor (Render / Railway / Heroku / Docker).
+# Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
+# Desarrollo local (pruebas + cliente pygame): pip install -r requirements-dev.txt
+fastapi>=0.115.0
+uvicorn[standard]>=0.30.0
+websockets>=12.0
+# PostgreSQL (solo se usa si existe DATABASE_URL: Neon, Supabase, Render…)
+psycopg[binary]>=3.2

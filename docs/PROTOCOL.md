@@ -1,0 +1,62 @@
+# Protocolo de Comunicación por Sockets TCP (IDD)
+
+Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en UTF-8 como una línea JSON terminada en salto de línea (`\n`).
+
+## 1. Estructura General del Paquete
+```json
+{
+  "type": "NOMBRE_DEL_EVENTO",
+  "sender": "username_o_SERVER",
+  "timestamp": 1762300000.123,
+  "payload": {}
+}
+```
+
+- El servidor asocia el `username` a la **conexión** tras `AUTH_OK`. El campo `sender` de los mensajes del cliente es informativo: el servidor nunca lo usa para autorizar acciones.
+- Los clientes web hablan JSON por WebSocket (`/ws`). El gateway abre **un socket TCP propio por pestaña** hacia el servidor y reenvía las líneas sin modificarlas.
+
+## 2. Cliente → Servidor
+
+| type | payload | Notas |
+|---|---|---|
+| `LOBBY_QUERY` | `{}` | Permitido sin registro. Responde `LOBBY_STATE`. |
+| `AUTH_LOGIN` | `{username, color, pin? \| token?}` | `color` ∈ `red, green, blue, yellow`. `pin`: 4 dígitos (primera vez registra la cuenta; después debe coincidir). `token`: sesión recordada en el navegador (reemplaza al PIN). |
+| `AUTH_FORGET` | `{token}` | «Cambiar de cuenta»: revoca el token guardado. Permitido sin registro. |
+| `GAME_START` | `{}` | Solo jugadores registrados, con 2 a 4 jugadores. |
+| `SYNC_RESPONSE` | `{local_time}` | Respuesta a `SYNC_REQUEST` (epoch en segundos). |
+| `ROLL_DICE` | `{}` | Solo el jugador en turno (semáforo). En la fase `TIRO_INICIAL` lanza el dado inicial. |
+| `DRAG_MOVE` | `{token_index, origin, destination, dice_value}` | `dice_value` ∈ {d1, d2, d1+d2}. `origin = -1` saca una ficha de la cárcel con pares sin usar. |
+| `CROWN_SELECT` | `{token_index}` | Solo tras el premio de 3 pares (`crown_reward`). |
+| `STATS_QUERY` | `{query_type, username?}` | Permitido **sin registro** (solo lectura). `top_winners`, `player_stats`, `match_history`, `player_probability`, `registered_users`, `live_probabilities` (o `win_probability`). |
+
+## 3. Servidor → Cliente
+
+| type | payload |
+|---|---|
+| `LOBBY_STATE` | `{players:[{username,color}], count, taken_colors, slots:[{color, username\|null}], started, phase, min, max}`. Se difunde a **todas** las conexiones (pre-sala en vivo). `phase` ∈ `LOBBY, SYNC, TIRO_INICIAL, JUEGO`. |
+| `AUTH_OK` | `{players, your_color, username, token, new_user}`. El cliente guarda `{username, token}` en `localStorage` (nunca el PIN). |
+| `AUTH_FAIL` | `{reason, locked?, field?, token_invalid?}`. `locked: true` indica partida en curso (sala bloqueada). `field: "pin"` señala un PIN inválido/incorrecto (5 fallos seguidos bloquean el nombre 60 s); `token_invalid: true` pide volver a escribir el PIN. Los nombres repetidos se rechazan sin distinguir mayúsculas. |
+| `PLAYER_JOINED` / `PLAYER_LEFT` | `{username, color, player_count?}` |
+| `GAME_STARTED` | `{players}` |
+| `SYNC_REQUEST` | `{server_time}` |
+| `SYNC_RESULT` | `{offset, server_offset, master_time, source}`. `source` ejemplos: `"NTP time.aws.com"`, `"NTP pool.ntp.org"`, `"HTTP worldtimeapi.org"`, `"local (fallback)"`. |
+| `INITIAL_DICE` | `{username, color, dice:[d1,d2], total, round}` |
+| `INITIAL_TIE` | `{colors, round}`. Los empatados relanzan. |
+| `TURN_ORDER` | `{order:[color…], dice_results, first}` |
+| `BOARD_STATE` | `{positions:{color:[p0..p3]}}` |
+| `TURN_START` | `{color, username, phase, jail_attempts_left}`. `phase: "initial"` (fase `TIRO_INICIAL`, añade `round`, `contenders`, `results`) o `"game"`. |
+| `DICE_RESULT` | `{color, username, dice, is_pair, extra_roll, crown_reward, crownable, jail_result, jail_consumed, remaining_dice, no_legal_moves, turn_over, recommendation, positions, all_positions}`. `recommendation`: `{reason, category, label, token_index?, origin?, destination?, dice_value?, risk?, alternatives?, summary?}`; `category` ∈ `crown, capture, safe, jail, advance, none`. |
+| `MOVE_OK` | `{color, username, token_index, origin, destination, positions, captured, remaining_dice, discarded_die, recommendation, extra_roll, turn_over}` |
+| `MOVE_FAIL` | `{reason}` |
+| `CROWN_OK` | `{success, color, username, token_index, positions}` |
+| `GAME_OVER` | `{winner, color, reason: "meta" \| "abandono", positions}`. Luego el lobby se reabre y todos deben volver a registrarse. |
+| `STATS_RESPONSE` | `{query_type, …resultados}`. `player_probability` → `{username, matches, wins, win_rate, smoothed_rate, live_progress, probability, method}`; `registered_users` → `{results:[username]}`; usuario inexistente → `{error}`. |
+| `ERROR` | `{reason}` (por ejemplo, `"Bloqueado por semáforo: no es tu turno"`) |
+
+## 4. Flujo de una partida
+1. Las pestañas envían `LOBBY_QUERY` y luego `AUTH_LOGIN`. El servidor difunde `LOBBY_STATE`.
+2. `GAME_START` (con 2 a 4 jugadores) produce `GAME_STARTED` y cierra el lobby.
+3. Berkeley: `SYNC_REQUEST`, `SYNC_RESPONSE` y `SYNC_RESULT` (reloj maestro externo NTP/HTTP).
+4. Fase `TIRO_INICIAL` (interactiva): `TURN_START{phase:"initial"}` habilita con el semáforo a un jugador a la vez (orden de asientos rojo, amarillo, azul, verde); ese jugador envía `ROLL_DICE` y todos reciben `INITIAL_DICE`. Si hay empate en el mayor puntaje, `INITIAL_TIE` y solo los empatados relanzan (`round` + 1). Al haber ganador: `TURN_ORDER`, `BOARD_STATE` y `TURN_START{phase:"game"}` para el ganador (3 intentos para sacar pares).
+5. Turno: `ROLL_DICE`, `DICE_RESULT`, después `DRAG_MOVE` y `MOVE_OK` por cada dado, y `TURN_START` del siguiente jugador.
+6. Fin: `GAME_OVER` y reapertura del lobby (`LOBBY_STATE` con `started: false`).

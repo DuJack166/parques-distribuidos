@@ -1,0 +1,28 @@
+# Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
+# Blueprint de Render: un servicio web Docker (servidor TCP en hilo + gateway web).
+# Render asigna PORT; el servidor sigue consultando NTP time.aws.com (UDP/123,
+# con respaldo HTTP worldtimeapi.org) para el Algoritmo de Berkeley.
+services:
+  - type: web
+    name: parques-distribuido
+    runtime: docker
+    plan: free               # cambiar a "starter" para usar el disco persistente
+    dockerfilePath: ./Dockerfile
+    healthCheckPath: /health
+    envVars:
+      # Conexión PostgreSQL (Neon/Supabase). Render la pide al crear el
+      # Blueprint; con ella las estadísticas y cuentas nunca se borran.
+      - key: DATABASE_URL
+        sync: false
+      - key: HOST
+        value: 0.0.0.0
+      - key: TCP_PORT
+        value: "65432"
+      - key: STATS_DB_PATH      # respaldo SQLite si no hay DATABASE_URL
+        value: /data/stats.db
+    # Alternativa de pago a DATABASE_URL: disco persistente para SQLite.
+    # Para activarlo, cambia plan a "starter" y descomenta estas líneas:
+    # disk:
+    #   name: stats-data
+    #   mountPath: /data
+    #   sizeGB: 1

@@ -1,0 +1,41 @@
+# Especificación Técnica del Juego (SDD)
+
+## 1. Geometría del Tablero
+- **Casillas comunes:** 68 casillas perimetrales numeradas del `0` al `67`.
+- **Pasillos de llegada (color):** 4 pasillos exclusivos de 7 casillas cada uno (total 28 casillas internas). `68 + 28 = 96 casillas totales`.
+- **Colores y Posiciones Especiales (4 jugadores):**
+  - **Rojo:** Salida en `0`, Seguro tras salida en `7`, Seguro antes de entrada en `63`, Entrada a pasillo propio tras `63`.
+  - **Amarillo:** Salida en `17`, Seguro en `24`, Seguro de entrada en `12`.
+  - **Azul:** Salida en `34`, Seguro en `41`, Seguro de entrada en `29`.
+  - **Verde:** Salida en `51`, Seguro en `58`, Seguro de entrada en `46`.
+  - **Total casillas especiales:** 4 Salidas + 12 Seguros = 16 casillas especiales.
+  - *Nota de implementación:* la lista anterior enumera 8 seguros (7, 12, 24, 29, 41, 46, 58, 63); junto con las 4 Salidas son **12 casillas protegidas**, que es lo que implementan `server/board_rules.py` (`_ALL_SAFE`) y la imagen del tablero.
+- **Cárcel:** Posición inicial `-1` donde inician las 4 fichas de cada jugador.
+- **Meta:** Posición final `100` (cuando una ficha recorre su pasillo de color y sale del tablero).
+
+## 2. Reglas de Lobby e Inicio
+- Registro obligatorio con `username` único entre los jugadores de la sala, **sin distinguir mayúsculas** (`Juan` = `JUAN`). El nombre se asocia al historial persistente con su forma canónica.
+- **Cuentas con PIN:** la primera vez que se usa un nombre se registra con un PIN numérico de 4 dígitos; después, entrar con ese nombre exige el mismo PIN. El servidor guarda solo un hash PBKDF2 del PIN y, tras validarlo, entrega un token de sesión que el navegador recuerda (`localStorage`) para cargar la cuenta automáticamente; «Cambiar de cuenta» lo revoca.
+- **Persistencia:** usuarios e historial se guardan en PostgreSQL si existe `DATABASE_URL`; si no, en SQLite (`data/parques_stats.db`).
+- La pre-sala muestra en tiempo real qué jugador ocupa cada color a todas las pestañas, registradas o no.
+- La partida requiere mínimo 2 y máximo 4 jugadores con colores distintos.
+- Al iniciar la partida, se bloquea la entrada a nuevos jugadores hasta que finalice el juego actual.
+- Se ejecuta la sincronización de relojes (Algoritmo de Berkeley) entre el servidor y los clientes activos.
+- **Ronda de dado inicial (fase `TIRO_INICIAL`, interactiva):** Cada jugador, cuando el semáforo le da el turno, pulsa «Lanzar dados» una vez; los demás quedan bloqueados. El puntaje mayor obtiene el primer turno; si hay empate, solo los empatados relanzan.
+
+## 3. Mecánica de Turnos, Dados y Movimientos
+- El turno rota hacia la derecha y bloquea por semáforo a los demás jugadores.
+- **Estando todas las fichas en la cárcel:** El jugador tiene hasta 3 intentos para sacar presadas (pares: 1-1, 2-2, ..., 6-6). Si saca par, mueve las fichas correspondientes a su casilla de Salida, lanza de nuevo, mueve y cede el turno.
+- **Retención de turno por pares:** Durante el juego normal, sacar par otorga un lanzamiento adicional.
+- **Premio por 3 pares consecutivos:** Si un jugador saca pares 3 veces seguidas en el mismo turno, gana el derecho de coronar (sacar del juego hacia la Meta) una ficha propia a su elección.
+- **Movimiento por arrastre:** El cliente arrastra la ficha hasta la casilla destino; el servidor valida que `casilla_destino - casilla_origen == valor_dado`.
+
+## 4. Capturas (Enviar a la Cárcel) y Seguros
+- Si una ficha termina su movimiento en una casilla ocupada por una ficha de otro color, la ficha rival regresa a su Cárcel (`-1`).
+- **Excepciones de protección:** No hay captura si la casilla es una de las 12 casillas de Seguro, una de las 4 casillas de Salida, o si la ficha ya ingresó a las casillas de su propio color.
+
+## 5. Módulos de Estadísticas y Recomendación
+- **Estadísticas:** Consultar top de jugadores con más victorias, historial reciente del usuario y probabilidad de victoria en vivo:
+  `P(ganar) = 0.4 * (tasa_victorias_historica) + 0.6 * (progreso_porcentual_4_fichas_en_tablero)`.
+  La tasa histórica se suaviza con Laplace: `(victorias + 1) / (partidas + 2)`. Para un jugador que no está en la partida en curso se reporta solo la tasa suavizada (buscador del modal de estadísticas).
+- **Recomendador:** Función que recibe el estado del tablero y los dos valores de los dados, evalúa las jugadas legales priorizando (1. Coronar ficha, 2. Capturar rival, 3. Llegar a seguro, 4. Salir de cárcel, 5. Avanzar ficha más adelantada) y devuelve la jugada sugerida junto con una justificación en texto natural.

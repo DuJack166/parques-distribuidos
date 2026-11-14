@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<!-- Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica. -->
+<!-- client_web/index.html – Cliente web full-screen de Parqués Distribuido UTP. -->
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Parqués Distribuido UTP</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="/static/style.css">
+</head>
+<body>
+
+  <!-- ── LOBBY ─────────────────────────────────────────────────── -->
+  <div id="lobby-overlay">
+    <div id="lobby-card">
+      <div class="lobby-header">
+        <div class="lobby-icon">🎲</div>
+        <h1>PARQUÉS DISTRIBUIDO</h1>
+        <p class="muted">Universidad Tecnológica de Pereira · Sockets TCP + Berkeley</p>
+        <div id="lobby-live" class="lobby-live"></div>
+        <button id="btn-stats-lobby" class="ghost small mt">📊 Estadísticas</button>
+      </div>
+
+      <div id="login-step">
+        <div id="account-chip" class="account" hidden>
+          <span>👤 Jugarás como <b id="account-name"></b></span>
+          <button id="btn-logout" class="ghost small" type="button">Cambiar de cuenta</button>
+        </div>
+        <div id="name-fields">
+          <label for="username">Nombre de usuario</label>
+          <input id="username" type="text" maxlength="20" placeholder="Escribe tu nombre…" autocomplete="username" autofocus>
+          <label for="pin">PIN de 4 dígitos</label>
+          <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
+                 placeholder="••••" autocomplete="current-password">
+          <p class="muted small hint">¿Primera vez? El PIN que escribas quedará como la clave de tu nombre.
+            Si ya tienes cuenta, escribe tu PIN.</p>
+        </div>
+        <label>Elige tu color</label>
+        <div class="color-grid">
+          <button class="cbtn" data-color="red"><span class="dot" style="background:#e0352b"></span><span class="cn">Rojo<small class="taken-by"></small></span></button>
+          <button class="cbtn" data-color="green"><span class="dot" style="background:#22a447"></span><span class="cn">Verde<small class="taken-by"></small></span></button>
+          <button class="cbtn" data-color="blue"><span class="dot" style="background:#2f4fe0"></span><span class="cn">Azul<small class="taken-by"></small></span></button>
+          <button class="cbtn" data-color="yellow"><span class="dot" style="background:#f2cf1d"></span><span class="cn">Amarillo<small class="taken-by"></small></span></button>
+        </div>
+        <button id="btn-connect" class="primary" disabled>Entrar a la sala</button>
+        <p id="lobby-error" class="err" role="alert"></p>
+        <label>Jugadores en la sala <span id="presala-count" class="muted"></span></label>
+        <ul id="presala-list" class="plist" aria-live="polite"></ul>
+      </div>
+
+      <div id="sala-step" hidden>
+        <div class="sala-header"><span class="badge" id="sala-count">0/4</span> Sala de espera</div>
+        <ul id="player-list" class="plist"></ul>
+        <p id="sala-hint" class="muted small"></p>
+        <button id="btn-start" class="primary" disabled>Iniciar partida</button>
+      </div>
+
+      <div id="blocked-step" hidden>
+        <div class="blocked"><span>🔒</span><h3>Partida en curso</h3>
+          <p class="muted">La sala está bloqueada hasta que termine la partida actual. Esta página se reabrirá sola.</p></div>
+        <ul id="blocked-list" class="plist"></ul>
+      </div>
+    </div>
+  </div>
+
+  <!-- ── JUEGO: tablero (izq.) + dashboard (der.) ────────────────── -->
+  <main id="game" hidden>
+    <section id="board-col">
+      <div id="board-wrap"><canvas id="board-canvas" aria-label="Tablero de Parqués"></canvas></div>
+    </section>
+
+    <aside id="panel">
+      <header class="panel-header">
+        <h2>PARQUÉS <span class="accent">UTP</span></h2>
+        <button id="btn-stats" class="ghost">📊 Estadísticas</button>
+      </header>
+
+      <div class="card" id="card-turn">
+        <div class="card-label">Turno actual</div>
+        <div id="turn-name">Preparando…</div>
+        <div id="turn-lock" class="lock closed"></div>
+      </div>
+
+      <div class="card" id="card-dice">
+        <div class="card-label">Dados <span id="dice-owner" class="owner"></span></div>
+        <div class="dice-row"><div class="die" id="die1"></div><div class="die" id="die2"></div></div>
+        <div id="dice-remaining" class="small"></div>
+        <div id="jail-attempts" class="small" hidden></div>
+        <div id="crown-banner" class="crown" hidden>👑 ¡Tres pares seguidos! Haz clic en una ficha resaltada para coronarla.</div>
+        <button id="btn-roll" class="primary" disabled>🎲 Lanzar dados <kbd>Espacio</kbd></button>
+      </div>
+
+      <div class="card ia" id="card-ia" hidden>
+        <div class="card-label">Recomendación IA <span id="rec-label" class="rec-label"></span></div>
+        <p id="rec-text"></p>
+        <div id="rec-risk" class="small"></div>
+        <div class="ia-row"><span id="rec-move" class="small muted"></span>
+          <button id="btn-ia" class="accent-btn">Aplicar jugada</button></div>
+      </div>
+
+      <div class="card" id="card-clock">
+        <div class="card-label">Reloj sincronizado (Berkeley)</div>
+        <div class="clock-row"><span id="clock-time">--:--:--</span><span id="clock-offset" class="small"></span></div>
+        <div class="small muted">Fuente maestra: <b id="clock-source">—</b></div>
+      </div>
+
+      <div class="card grow">
+        <div class="card-label">Jugadores</div>
+        <ul id="game-players" class="plist"></ul>
+        <div class="card-label mt">Eventos</div>
+        <ul id="event-log"></ul>
+      </div>
+    </aside>
+  </main>
+
+  <!-- ── Modales ───────────────────────────────────────────────── -->
+  <div id="stats-modal" class="modal" hidden>
+    <div class="modal-card">
+      <header><h3>📊 Estadísticas</h3><button class="ghost" data-close="stats-modal">✕</button></header>
+      <nav class="tabs">
+        <button class="tab" data-q="top_winners">🏆 Ranking global</button>
+        <button class="tab" data-q="match_history">Mi historial</button>
+        <button class="tab" data-q="player_stats">Mis estadísticas</button>
+        <button class="tab" data-q="player_probability">🔎 Probabilidad</button>
+        <button class="tab" data-q="live_probabilities">P(ganar) en vivo</button>
+      </nav>
+      <form id="prob-search" class="prob-search" hidden>
+        <input id="prob-user" list="users-dl" maxlength="20" placeholder="Busca un jugador registrado…" autocomplete="off">
+        <datalist id="users-dl"></datalist>
+        <button class="accent-btn" type="submit">Consultar</button>
+      </form>
+      <div id="stats-body"></div>
+    </div>
+  </div>
+
+  <div id="over-modal" class="modal" hidden>
+    <div class="modal-card center">
+      <div class="lobby-icon">🏆</div>
+      <h3 id="over-title"></h3>
+      <p id="over-text" class="muted"></p>
+      <button class="primary" data-close="over-modal">Volver al lobby</button>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script src="/static/board_geometry.js"></script>
+  <script src="/static/render.js"></script>
+  <script src="/static/ui.js"></script>
+  <script src="/static/stats.js"></script>
+  <script src="/static/account.js"></script>
+  <script src="/static/app.js"></script>
+</body>
+</html>
