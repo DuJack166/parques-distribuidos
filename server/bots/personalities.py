@@ -61,8 +61,9 @@ NORMAL = Personality(
 HARD = Personality(
     difficulty="hard", label="Difícil",
     names=("Estratega", "Gambito", "Maestra"),
-    style=("fría, analítica y muy competitiva; habla con seguridad, menciona "
-           "probabilidades y planes, y respeta al rival sin dejar de retarlo."),
+    style=("fría, analítica y muy competitiva; habla con seguridad de sus "
+           "cálculos y planes (sin dar cifras) y respeta al rival sin dejar "
+           "de retarlo."),
     lines={
         "greet": ("Calculé las 36 combinaciones de los dados. Empecemos.",
                   "Buena suerte: la van a necesitar contra las probabilidades."),

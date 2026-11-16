@@ -188,6 +188,14 @@ class TestReplies:
         _, out = collect(brain(llm=LLMService(CFG, fake)))
         assert out[0] in HARD.replies
 
+    def test_invented_figures_fall_back_but_context_numbers_pass(self):
+        _, out = collect(brain(llm=LLMService(CFG, FakeProvider(
+            "Tengo 89 % de probabilidad de ganar."))))
+        assert out[0] in HARD.replies            # cifra inventada
+        _, out = collect(brain(llm=LLMService(CFG, FakeProvider(
+            "Ya tengo 2 fichas en la Meta."))), ctx={"en_meta": 2})
+        assert out == ["Ya tengo 2 fichas en la Meta."]
+
     def test_only_one_bot_answers_and_named_bot_has_priority(self):
         coord = ChatCoordinator()
         a = brain("Bot Estratega", HARD, coord=coord)

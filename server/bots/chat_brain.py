@@ -22,7 +22,7 @@ from collections import deque
 
 from server.bots.personalities import BOT_PREFIX, Personality
 from server.llm import prompts
-from server.llm.guard import clean_chat
+from server.llm.guard import check_chat
 
 COOLDOWN_S: float = float(os.getenv("BOT_CHAT_COOLDOWN_S", "8"))
 REPLY_COOLDOWN_S: float = 2.0
@@ -110,14 +110,14 @@ class ChatBrain:
             return False                       # le hablan a otro / ya respondieron
         self._last_reply = now
         fallback = self.rng.choice(self.personality.replies)
+        ctx = {**context, "jugador": msg.get("username"), "mensaje": text[:200]}
 
         def deliver(answer: str | None) -> None:
-            send(clean_chat(answer) or fallback)
+            send(answer or fallback)   # None: falló o inventó cifras
 
         if self.llm is None or not self.llm.request(
                 prompts.chat_system(self.personality.style, self.name),
-                prompts.chat_prompt({**context, "jugador": msg.get("username"),
-                                     "mensaje": text[:200]}),
-                deliver, max_tokens=256):
+                prompts.chat_prompt(ctx), deliver, max_tokens=256,
+                transform=lambda t: check_chat(t, ctx)):
             send(fallback)
         return True

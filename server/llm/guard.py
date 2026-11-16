@@ -6,6 +6,7 @@
   aparecen en los datos enviados por el motor; si inventa un número se
   descarta y se usa la explicación técnica.
 * ``clean_chat``: recorta y limpia mensajes de chat.
+* ``check_chat``: respuesta de un Bot sin cifras ajenas al contexto.
 """
 from __future__ import annotations
 
@@ -54,3 +55,12 @@ def clean_chat(text: str, max_chars: int = 200) -> str | None:
     """Mensaje de chat en una línea (sin enlaces) o ``None`` si queda vacío."""
     clean = clean_text(_URL.sub("", str(text or "")), max_chars, 3)
     return clean or None
+
+
+def check_chat(text: str, context: dict, max_chars: int = 200) -> str | None:
+    """Respuesta de chat limpia o ``None`` si inventa cifras (p. ej. «89 %»)."""
+    clean = clean_chat(text, max_chars)
+    if not clean:
+        return None
+    allowed = numbers_in(json.dumps(context, ensure_ascii=False))
+    return clean if numbers_in(clean) <= allowed else None
