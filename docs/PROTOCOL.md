@@ -13,7 +13,7 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 ```
 
 - El servidor asocia el `username` a la **conexión** tras `AUTH_OK`. El campo `sender` de los mensajes del cliente es informativo: el servidor nunca lo usa para autorizar acciones.
-- Los clientes web hablan JSON por WebSocket (`/ws`). El gateway abre **un socket TCP propio por pestaña** hacia el servidor y reenvía las líneas sin modificarlas.
+- Los clientes web hablan JSON por WebSocket (`/ws`). El gateway abre **un socket TCP propio por pestaña** hacia el servidor y reenvía las líneas sin modificarlas. El puente es asíncrono (`asyncio`, sin un hilo por pestaña), así que ninguna pestaña abierta retrasa los mensajes de las demás.
 
 ## 2. Cliente → Servidor
 

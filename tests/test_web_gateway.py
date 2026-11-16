@@ -71,7 +71,8 @@ class TestGatewayConfig:
     def test_tcp_alive_false_when_nothing_listens(self, monkeypatch):
         import server.web_gateway as gw
         monkeypatch.setattr(gw, "_TCP_PORT", 1)
-        assert gw._tcp_alive() is False
+        import asyncio
+        assert asyncio.run(gw._tcp_alive()) is False
 
     def test_static_files_are_revalidated(self):
         """Tras un despliegue el navegador no reutiliza JS viejo."""
@@ -80,3 +81,75 @@ class TestGatewayConfig:
         resp = TestClient(app).get("/static/render.js")
         assert resp.status_code == 200
         assert resp.headers["cache-control"] == "no-cache"
+
+
+
+class TestBridgeWithoutThreads:
+    """Muchas pestañas abiertas no bloquean los envíos (antes cada una
+    ocupaba un hilo del pool de ``run_in_executor``) y al cerrarlas se
+    cierra su socket TCP (sin jugadores fantasma)."""
+
+    def test_many_tabs_with_a_one_thread_pool(self, monkeypatch):
+        import asyncio
+        import socket
+        import threading
+        import time
+        from concurrent.futures import ThreadPoolExecutor
+        from contextlib import ExitStack
+
+        import uvicorn
+        from websockets.sync.client import connect
+
+        import server.web_gateway as gw
+
+        srv, live = socket.socket(), []
+        srv.bind(("127.0.0.1", 0))
+        srv.listen()
+
+        def echo(conn):                       # servidor TCP de eco por líneas
+            live.append(conn)
+            with conn, conn.makefile("rb") as f:
+                for line in f:
+                    conn.sendall(b"eco:" + line)
+            live.remove(conn)
+
+        def accept():
+            while True:
+                try:
+                    conn, _ = srv.accept()
+                except OSError:
+                    return
+                threading.Thread(target=echo, args=(conn,), daemon=True).start()
+
+        threading.Thread(target=accept, daemon=True).start()
+        monkeypatch.setattr(gw, "_TCP_PORT", srv.getsockname()[1])
+        with socket.socket() as s:
+            s.bind(("127.0.0.1", 0))
+            port = s.getsockname()[1]
+        server = uvicorn.Server(uvicorn.Config(gw.app, port=port, log_level="error"))
+
+        def run():   # pool de 1 hilo: con el puente anterior se bloqueaba
+            loop = asyncio.new_event_loop()
+            loop.set_default_executor(ThreadPoolExecutor(1))
+            loop.run_until_complete(server.serve())
+
+        threading.Thread(target=run, daemon=True).start()
+        for _ in range(100):
+            if server.started:
+                break
+            time.sleep(0.05)
+        with ExitStack() as stack:
+            tabs = [stack.enter_context(connect(f"ws://127.0.0.1:{port}/ws",
+                                                open_timeout=5))
+                    for _ in range(12)]
+            for k, ws in enumerate(tabs):
+                ws.send(f'{{"n": {k}}}')
+            for k, ws in enumerate(tabs):
+                assert ws.recv(timeout=5) == f'eco:{{"n": {k}}}'
+        for _ in range(100):
+            if not live:
+                break
+            time.sleep(0.05)
+        assert not live                        # cada pestaña cerró su TCP
+        server.should_exit = True
+        srv.close()
