@@ -142,7 +142,7 @@ class BotClient(BotSocket):
     def _h_dice_result(self, p: dict) -> None:
         self._set_positions(p.get("all_positions"))
         self._comment(describe_dice(p, self.color, self.names))
-        if p.get("color") != self.color:
+        if p.get("color") != self.color or p.get("auto"):
             return
         self.dice = tuple(p.get("dice") or (0, 0))
         self.remaining, self.plan = list(p.get("remaining_dice") or []), []
@@ -160,7 +160,7 @@ class BotClient(BotSocket):
         self._set_positions(p.get("positions"))
         self._comment(describe_move(p, before, self.positions, self.color,
                                     self.names))
-        if p.get("color") != self.color:
+        if p.get("color") != self.color or p.get("auto"):
             return
         self.remaining = list(p.get("remaining_dice") or [])
         if self.remaining:

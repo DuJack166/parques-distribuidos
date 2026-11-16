@@ -5,33 +5,42 @@
 
 const Bots = {
   busy: false,     // BOT_ADD enviado, esperando la sala actualizada o un error
+  full: false,     // sin colores libres o ya hay 3 Bots
+  timer: null,
+  // El botón se apaga con UI.setOff (sin `disabled`): así el siguiente clic llega
+  // aunque el cursor no se haya movido (Safari/Firefox), p. ej. al añadir 2 Bots seguidos.
+  button(off, text) {
+    UI.setOff($("btn-bot-add"), off);
+    $("btn-bot-add").textContent = text || "🤖 Añadir";
+  },
   render(st) {
-    Bots.busy = false;
-    const box = $("bot-box");
+    Bots.busy = false; clearTimeout(Bots.timer);
     const free = (st.slots || []).filter(s => !s.username).map(s => s.color);
-    const full = (st.bots || 0) >= (st.max_bots || 3) || !free.length;
-    box.hidden = !S.registered || !!st.started;
+    Bots.full = (st.bots || 0) >= (st.max_bots || 3) || !free.length;
+    $("bot-box").hidden = !S.registered || !!st.started;
     $("bot-count").textContent = `(${st.bots || 0}/${st.max_bots || 3})`;
     const sel = $("bot-color"), keep = sel.value;
     sel.innerHTML = free.map(c => `<option value="${c}">${COLOR_ES[c]}</option>`).join("");
     if (free.includes(keep)) sel.value = keep;
-    $("btn-bot-add").disabled = full;
-    $("btn-bot-add").textContent = "🤖 Añadir";
-    sel.disabled = full;
+    sel.disabled = Bots.full;
+    Bots.button(Bots.full);
   },
   add() {
+    if (Bots.busy) return;
     const color = $("bot-color").value;
-    if (!color || Bots.busy) return;
+    if (Bots.full || !color) return UI.toast("La sala ya está completa (máximo 3 Bots y 4 jugadores)", "warn");
     Bots.busy = true;
-    $("btn-bot-add").disabled = true;
-    $("btn-bot-add").textContent = "Conectando…";
+    Bots.button(true, "Conectando…");
     App.send("BOT_ADD", {color, difficulty: $("bot-level").value});
+    Bots.timer = setTimeout(() => {   // sin respuesta: no dejar el botón bloqueado
+      if (Bots.failed()) UI.toast("El servidor no respondió; inténtalo de nuevo", "err");
+    }, 8000);
   },
   failed() {
-    if (!Bots.busy) return;
-    Bots.busy = false;
-    $("btn-bot-add").disabled = false;
-    $("btn-bot-add").textContent = "🤖 Añadir";
+    if (!Bots.busy) return false;
+    Bots.busy = false; clearTimeout(Bots.timer);
+    Bots.button(Bots.full);
+    return true;
   },
   remove(color) { App.send("BOT_REMOVE", {color}); },
 };

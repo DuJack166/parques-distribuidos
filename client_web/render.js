@@ -7,35 +7,8 @@ const boardImg = new Image();
 boardImg.src = "/static/board_bg.png";
 let canvasEl = null, ctx2d = null, drag = null, hoverTok = null;
 
-/** Distancia de un punto a la recta que pasa por el segmento [p, q]. */
-function lineDist(pt, [p, q]) {
-  const dx = q[0] - p[0], dy = q[1] - p[1];
-  return Math.abs(dy * (pt[0] - p[0]) - dx * (pt[1] - p[1])) / Math.hypot(dx, dy);
-}
-
-const LINE_CLEAR = 4.5;  // media línea negra + borde blanco de la ficha
-
-/** Centros y radio para n fichas en una cuña de curva: apiladas a lo largo
- *  del eje radial (del arco interior al exterior), centradas en el radio
- *  medio y siempre dentro del área blanca (sin tocar las líneas negras). */
-function curveSlots(geo, n) {
-  const {pi, po, edges} = geo, L = Math.hypot(po[0] - pi[0], po[1] - pi[1]);
-  const fits = (s, r) => {
-    const pt = lerp(pi, po, s);
-    return s * L >= r + LINE_CLEAR && (1 - s) * L >= r + LINE_CLEAR &&
-      edges.every(e => lineDist(pt, e) >= r + LINE_CLEAR);
-  };
-  for (const shift of [0, 0.05, 0.1, 0.15, 0.2]) {   // si no cabe, hacia afuera (más ancho)
-    for (let r = n === 1 ? 22 : 17; r >= 10; r--) {
-      const gap = (2 * r + 3) / L, s0 = 0.5 + shift - gap * (n - 1) / 2;
-      const ss = Array.from({length: n}, (_, k) => s0 + k * gap);
-      if (ss.every(s => fits(s, r))) return ss.map(s => [...lerp(pi, po, s), r]);
-    }
-  }
-  return Array.from({length: n}, (_, k) => [...lerp(pi, po, 0.2 + 0.6 * k / Math.max(1, n - 1)), 9]);
-}
-
-/** Posición en píxeles (espacio de la imagen) de cada ficha, con apilado. */
+/** Posición en píxeles (espacio de la imagen) de cada ficha, con apilado.
+ *  En las cuñas de las curvas usa curveSlots (board_geometry.js). */
 function layoutTokens(positions) {
   const groups = {};
   for (const [col, plist] of Object.entries(positions || {})) {
@@ -51,14 +24,14 @@ function layoutTokens(positions) {
     const slots = first[2] === "c" ? curveSlots(first[3], n) : null;
     members.forEach((m, k) => {
       const [cx, cy, o] = cellOf(m.col, m.pos, m.idx);
-      let x = cx, y = cy, r = o === "j" ? 27 : 22;
+      let x = cx, y = cy, r = o === "j" ? 27 : TOKEN_R;
       if (slots) {                             // cuña de curva: eje radial
         [x, y, r] = slots[k];
       } else if (n > 1) {
         if (o === "h" || o === "v") {          // fila a lo largo de la celda
           const off = (k - (n - 1) / 2) * 36;
           if (o === "h") x += off; else y += off;
-          r = 17;
+          r = 16;
         } else {                               // mini-cuadrícula 2×2
           x += (k % 2 ? 1 : -1) * 16; y += (k < 2 ? -1 : 1) * 16;
           r = 15;
@@ -86,13 +59,13 @@ function drawCurves(c) {
 
 function drawToken(c, x, y, r, col, label, opts = {}) {
   c.save();
-  c.shadowColor = "rgba(0,0,0,.45)"; c.shadowBlur = 8; c.shadowOffsetY = 3;
+  c.shadowColor = "rgba(0,0,0,.4)"; c.shadowBlur = 5; c.shadowOffsetY = 2;
   const g = c.createRadialGradient(x - r / 3, y - r / 3, r / 6, x, y, r);
   g.addColorStop(0, "#fff"); g.addColorStop(0.25, COLORS[col]); g.addColorStop(1, shade(COLORS[col]));
   c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill();
   c.shadowColor = "transparent";
-  c.lineWidth = 3.5; c.strokeStyle = "#fff"; c.stroke();
-  c.lineWidth = 1.5; c.strokeStyle = "rgba(0,0,0,.6)"; c.stroke();
+  c.lineWidth = 2.5; c.strokeStyle = "#fff"; c.stroke();
+  c.lineWidth = 1.2; c.strokeStyle = "rgba(0,0,0,.6)"; c.stroke();
   if (opts.ring) {
     c.beginPath(); c.arc(x, y, r + 7, 0, Math.PI * 2);
     c.lineWidth = 4; c.strokeStyle = opts.ring; c.setLineDash(opts.dash || []); c.stroke();
@@ -142,7 +115,7 @@ function drawBoard() {
   if (focus !== null && focus !== undefined) {
     for (const {dest, dv} of myDests(focus)) {
       const [x, y, o] = cellOf(S.myColor, dest, 0);
-      c.beginPath(); c.arc(x, y, (o === "c" ? 18 : 26) + 3 * Math.sin(t * 2), 0, Math.PI * 2);
+      c.beginPath(); c.arc(x, y, (o === "c" ? 16 : 22) + 2 * Math.sin(t * 2), 0, Math.PI * 2);
       c.fillStyle = "rgba(34,197,94,.28)"; c.fill();
       c.lineWidth = 4; c.strokeStyle = "#16a34a"; c.stroke();
       c.fillStyle = "#064e3b"; c.font = "800 18px Inter, Arial"; c.textAlign = "center";

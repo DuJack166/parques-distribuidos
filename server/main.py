@@ -36,6 +36,7 @@ log = logging.getLogger(__name__)
 _HOST = os.getenv("TCP_BIND_HOST", os.getenv("HOST", "0.0.0.0"))
 _PORT, _BUF = int(os.getenv("TCP_PORT", "65432")), 4096
 _MAX_LINE = 64 * 1024
+_AUTO_TYPES = {"DICE_RESULT", "MOVE_OK", "CROWN_OK", "INITIAL_DICE"}
 _DEFAULT_DB = os.path.join(os.path.dirname(os.path.dirname(
     os.path.abspath(__file__))), "data", "parques_stats.db")
 
@@ -84,6 +85,8 @@ class ParquesServer(LobbyMixin, InitialRollMixin, GameSetupMixin,
 
     def _bcast(self, msg: dict) -> None:
         """Envía a los jugadores registrados."""
+        if self._auto and msg["type"] in _AUTO_TYPES:
+            msg["payload"]["auto"] = True   # jugada hecha por el servidor
         with self._lock:
             targets = list(self.clients.values())
         for s in targets:
@@ -105,6 +108,10 @@ class ParquesServer(LobbyMixin, InitialRollMixin, GameSetupMixin,
     def _recv_loop(self, sock: socket.socket, addr: tuple) -> None:
         session = {"sock": sock, "username": None, "color": None,
                    "wlock": threading.Lock(), "addr": addr, "bot": None}
+        try:   # mensajes cortos: sin la espera del algoritmo de Nagle
+            sock.setsockopt(socket.IPPROTO_TCP, socket.TCP_NODELAY, 1)
+        except OSError:
+            pass
         with self._lock:
             self.sessions.append(session)
         buf, dec = "", codecs.getincrementaldecoder("utf-8")("replace")

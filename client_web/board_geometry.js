@@ -28,7 +28,8 @@ const COL_RIGHT = [1228, 1179, 1130.5, 1081, 1026];
 // píxeles de board_bg.png; error < 1 px) y los dos bordes rectos negros
 // (by = línea horizontal, bx = línea vertical).  La imagen trae 5 cuñas, pero
 // el SPEC exige 6 casillas entre Salida y Seguro: render.js redibuja cada
-// abanico con 6 cuñas iguales y cada ficha va al centro de la suya.
+// abanico con 6 cuñas iguales y cada ficha va dentro del blanco de la suya,
+// separada de las líneas negras (curveSlots).
 const CURVE_DEFS = [
   // first: 1.ª casilla; rev: numeración desde el borde vertical; s = signos
   {first: 1,  rev: false, sx: 1,  sy: 1,  bx: 260, by: 247,
@@ -54,6 +55,52 @@ function arcSpan(arc, d, inset = 0) {
 }
 const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
 
+// ── Fichas dentro de una cuña ────────────────────────────────────────
+const TOKEN_R = 19;      // ficha sola en una casilla recta
+const CURVE_R = 17;      // ficha sola en una cuña (más estrecha)
+const LINE_HALF = 2;     // media línea negra divisoria
+const CURVE_GAP = 7;     // blanco mínimo entre la ficha y cualquier línea
+const STACK_GAP = 5;     // ídem cuando varias fichas comparten la cuña
+
+/** Distancia de un punto a la recta que pasa por el segmento [p, q]. */
+function lineDist(pt, [p, q]) {
+  const dx = q[0] - p[0], dy = q[1] - p[1];
+  return Math.abs(dy * (pt[0] - p[0]) - dx * (pt[1] - p[1])) / Math.hypot(dx, dy);
+}
+
+/** Blanco libre alrededor del punto s del eje radial de la cuña (0 = arco
+ *  interior, 1 = exterior): distancia a la línea negra más cercana (los dos
+ *  arcos y las dos divisiones). */
+function wedgeClear(geo, s) {
+  const pt = lerp(geo.pi, geo.po, s);
+  const dc = a => Math.hypot(pt[0] - a[0], pt[1] - a[1]);
+  return Math.min(dc(geo.inner) - geo.inner[2], geo.outer[2] - dc(geo.outer),
+    ...geo.edges.map(e => lineDist(pt, e) - LINE_HALF));
+}
+
+/** [x, y, radio] de n fichas en una cuña, sobre su eje radial (ángulo medio
+ *  entre las dos divisiones).  La cuña se ensancha hacia el arco exterior:
+ *  una ficha sola va desde el radio medio hacia afuera hasta quedar rodeada
+ *  de blanco; varias se apilan donde más holgura tienen.  Nunca tocan una
+ *  línea negra. */
+function curveSlots(geo, n) {
+  const L = Math.hypot(geo.po[0] - geo.pi[0], geo.po[1] - geo.pi[1]);
+  const at = (s, r) => [...lerp(geo.pi, geo.po, s), r];
+  const gap = n === 1 ? CURVE_GAP : STACK_GAP;
+  for (let r = n === 1 ? CURVE_R : 15; r >= 8; r--) {
+    const step = (2 * r + 3) / L;
+    let best = null, room = r + gap;
+    for (let s = 0.5; s <= 1; s += 0.005) {      // s = ficha más exterior
+      const ss = Array.from({length: n}, (_, k) => s - k * step);
+      const clear = Math.min(...ss.map(v => wedgeClear(geo, v)));
+      if (n === 1 && clear >= room) return [at(s, r)];
+      if (clear >= room) { best = ss; room = clear; }
+    }
+    if (best) return best.map(v => at(v, r));
+  }
+  return Array.from({length: n}, (_, k) => at(0.85 - 0.6 * k / Math.max(1, n - 1), 8));
+}
+
 /** Geometría de un abanico: casillas (centro, eje radial, bordes) y dibujo. */
 function buildCurve(d) {
   const [i0, i1] = arcSpan(d.inner, d), [o0, o1] = arcSpan(d.outer, d);
@@ -62,11 +109,12 @@ function buildCurve(d) {
   const edge = k => [arcPt(d.inner, d, ang(i0, i1, k)), arcPt(d.outer, d, ang(o0, o1, k))];
   const cells = [];
   for (let k = 0; k < CURVE_CELLS; k++) {
-    // Ángulo medio entre las dos líneas y radio medio entre los dos arcos
+    // Eje radial: ángulo medio entre las dos líneas, del arco interior al exterior
     const pi = arcPt(d.inner, d, ang(i0, i1, k + 0.5));
     const po = arcPt(d.outer, d, ang(o0, o1, k + 0.5));
-    const [x, y] = lerp(pi, po, 0.5);
-    cells.push([x, y, "c", {pi, po, edges: [edge(k), edge(k + 1)]}]);
+    const geo = {pi, po, edges: [edge(k), edge(k + 1)], inner: d.inner, outer: d.outer};
+    const [x, y] = curveSlots(geo, 1)[0];        // centro = ficha sola
+    cells.push([x, y, "c", geo]);
   }
   // Relleno blanco (sin tocar los bordes negros) y las 5 divisiones internas
   const [fi0, fi1] = arcSpan(d.inner, d, 6), [fo0, fo1] = arcSpan(d.outer, d, 6);

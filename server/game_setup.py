@@ -137,9 +137,9 @@ class GameSetupMixin:
                            self.engine.get_jail_attempts_left(color)}
             if initial:
                 payload.update(self.initial_info())
-            else:   # límite de tiempo del turno (turn_timer)
-                payload["turn_seconds"] = int(self.turn_timeout)
-                self._arm_turn_timer(color)
+            # Límite de tiempo (turn_timer): también en el dado inicial
+            payload["turn_seconds"] = int(self.turn_timeout)
+            self._arm_turn_timer(color)
         self._bcast(make_msg("TURN_START", payload))
 
     # ── Fin de partida ──────────────────────────────────────────────

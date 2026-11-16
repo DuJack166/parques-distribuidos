@@ -9,7 +9,7 @@
   - **Azul:** Salida en `34`, Seguro en `41`, Seguro de entrada en `29`.
   - **Verde:** Salida en `51`, Seguro en `58`, Seguro de entrada en `46`.
   - **Total casillas especiales:** 4 Salidas + 12 Seguros = 16 casillas especiales.
-  - *Curvas:* entre cada Salida y el Seguro siguiente hay 6 casillas en abanico (1-6, 18-23, 35-40, 52-57). El cliente web redibuja cada abanico con 6 cuñas iguales y coloca la ficha en el ángulo medio entre sus dos líneas y el radio medio entre los dos arcos; si varias fichas comparten una cuña, se apilan sobre el eje radial.
+  - *Curvas:* entre cada Salida y el Seguro siguiente hay 6 casillas en abanico (1-6, 18-23, 35-40, 52-57). El cliente web redibuja cada abanico con 6 cuñas iguales y coloca la ficha sobre el eje radial de su cuña (ángulo medio entre sus dos líneas), desplazada del radio medio hacia el arco exterior —donde la cuña es más ancha— hasta quedar rodeada de blanco: mínimo 7 px entre el borde de la ficha y cualquier línea negra (5 px si varias fichas comparten la cuña, apiladas sobre ese eje). En las casillas rectas la ficha tampoco llena la casilla (radio 19 en casillas de ≈48 px).
   - *Nota de implementación:* la lista anterior enumera 8 seguros (7, 12, 24, 29, 41, 46, 58, 63); junto con las 4 Salidas son **12 casillas protegidas**, que es lo que implementan `server/board_rules.py` (`_ALL_SAFE`) y la imagen del tablero.
 - **Cárcel:** Posición inicial `-1` donde inician las 4 fichas de cada jugador.
 - **Meta:** Posición final `100` (cuando una ficha recorre su pasillo de color y sale del tablero).
@@ -33,7 +33,7 @@
   - Ese par se consume en la salida: el jugador conserva el turno y vuelve a lanzar los dados para mover. Las fichas no se arrastran desde la cárcel.
 - **Retención de turno por pares:** Durante el juego normal, sacar par otorga un lanzamiento adicional.
 - **Premio por 3 pares consecutivos:** Si un jugador saca pares 3 veces seguidas en el mismo turno, gana el derecho de coronar (sacar del juego hacia la Meta) una ficha propia a su elección.
-- **Límite de tiempo por turno:** cada turno dura máximo **1:30 min** (desde su `TURN_START`). Si se agota, el jugador pierde el turno: el servidor mueve sus fichas **al azar** con los dados que tenga pendientes (si tiene una coronación pendiente, elige la ficha al azar; si aún no había lanzado, no se mueve nada) y pasa al siguiente jugador. No aplica a la ronda de dado inicial.
+- **Límite de tiempo por turno:** cada turno dura máximo **1:30 min** (desde su `TURN_START`). Si se agota, **el servidor juega el turno por el jugador, todo al azar**: si no había lanzado, lanza los dados por él; mueve una ficha cualquiera con cada dado pendiente sin evaluar si la jugada es buena o mala; si tiene una coronación pendiente elige la ficha al azar. Sigue las reglas normales (3 intentos en la cárcel, salida obligatoria y nuevo lanzamiento con pares) hasta que el turno pasa al siguiente jugador. También aplica a la ronda de dado inicial: el servidor lanza el dado del jugador que no lo hizo.
 - **Movimiento por arrastre:** El cliente arrastra la ficha hasta la casilla destino; el servidor valida que `casilla_destino - casilla_origen == valor_dado`.
 - **Dados por separado:** Los dos dados pueden jugarse uno a uno (o sumados). Si con el primer dado una ficha captura a un rival, la captura se procesa de inmediato y el dado restante puede aplicarse a esa misma ficha desde la casilla de la captura, o a cualquier otra ficha válida.
 

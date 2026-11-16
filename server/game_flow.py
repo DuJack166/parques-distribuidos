@@ -89,7 +89,8 @@ class GameFlowMixin:
         self._bcast_turn_start()
 
     def _fail(self, session: dict, reason: str, mtype: str = "MOVE_FAIL") -> None:
-        self._send(session, make_msg(mtype, {"reason": reason}))
+        if not self._auto:   # el servidor jugando por tiempo no avisa
+            self._send(session, make_msg(mtype, {"reason": reason}))
 
     def _can_move(self, color: str, remaining) -> bool:
         """¿Hay alguna jugada legal con los dados pendientes?"""

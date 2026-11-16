@@ -8,7 +8,7 @@ const S = {
   ws: null, wsReady: false, myUser: "", myColor: "", selColor: "",
   registered: false, playing: false, players: [], order: [], positions: {},
   currentTurn: "", remaining: [], lastDice: null, jailAttempts: null,
-  pendingCrown: false, crownable: [], turnOver: false, rollInFlight: false,
+  pendingCrown: false, crownable: [], turnOver: false, rollInFlight: false, rollAt: 0,
   clockOffset: 0, clockSource: null, statsTab: "top_winners", lobby: null,
   initialPhase: false, initialRound: 1, turnDeadline: 0,
   isMyTurn() { return (this.playing || this.initialPhase) && this.currentTurn === this.myColor; },
@@ -54,8 +54,12 @@ const App = {
     App.send("AUTH_LOGIN", {username: S.myUser, color: S.myColor, ...Account.credentials()});
   },
   roll() {
-    if (!S.canRoll()) return;
-    S.rollInFlight = true; UI.turn(); App.send("ROLL_DICE");
+    if (!S.canRoll()) {   // el botón no usa `disabled`: aquí se explica por qué no
+      if (!S.playing && !S.initialPhase) return;
+      return UI.toast(!S.isMyTurn() ? "Aún no es tu turno" : S.pendingCrown ? "Elige la ficha a coronar"
+        : S.remaining.length ? "Mueve tus fichas con los dados pendientes" : "Espera un momento…", "warn");
+    }
+    S.rollInFlight = true; S.rollAt = Date.now(); UI.turn(); App.send("ROLL_DICE");
   },
   move(idx, origin, dest, dv) {
     App.send("DRAG_MOVE", {token_index: idx, origin, destination: dest, dice_value: dv});
@@ -101,7 +105,8 @@ const App = {
     INITIAL_DICE(p) {
       S.rollInFlight = false;
       UI.dice(p.dice, p.color);
-      UI.log(`Dado inicial ${p.username}: ${p.dice[0]} + ${p.dice[1]} = ${p.total}`, p.color);
+      UI.log(`Dado inicial ${p.username}: ${p.dice[0]} + ${p.dice[1]} = ${p.total}` +
+        (p.auto ? " (automático)" : ""), p.color);
     },
     INITIAL_TIE(p) { UI.log(`Empate entre ${p.colors.map(c => COLOR_ES[c]).join(", ")}: relanzan`); },
     TURN_ORDER(p) {
@@ -113,7 +118,8 @@ const App = {
     TURN_START(p) {
       if (p.phase === "initial") {  // fase TIRO_INICIAL: semáforo de uno en uno
         S.initialPhase = true; S.initialRound = p.round || 1; S.currentTurn = p.color;
-        S.rollInFlight = false; S.remaining = []; S.turnOver = false; S.jailAttempts = null; S.turnDeadline = 0;
+        S.rollInFlight = false; S.remaining = []; S.turnOver = false; S.jailAttempts = null;
+        S.turnDeadline = p.turn_seconds ? Date.now() + p.turn_seconds * 1000 : 0;
         UI.recommendation(null);
         if (p.color === S.myColor) UI.toast("¡Lanza el dado inicial!", "ok");
         return;
@@ -142,11 +148,12 @@ const App = {
       }
       UI.dice(p.dice, p.color);
       UI.recommendation(p.recommendation);
-      UI.log(`${p.username} sacó ${p.dice[0]} y ${p.dice[1]}` + (p.is_pair ? " (¡pares!)" : ""), p.color);
+      UI.log(`${p.username} sacó ${p.dice[0]} y ${p.dice[1]}` + (p.is_pair ? " (¡pares!)" : "") +
+        (p.auto ? " (automático)" : ""), p.color);
       if (p.jail_consumed) {
         const n = (p.jail_result || {}).released_count || 0;
         UI.log(`${n} ficha(s) salen de la cárcel a la Salida`, p.color);
-        if (mine) UI.toast(`¡Pares! ${n} ficha(s) a la Salida. Lanza de nuevo para mover`, "ok");
+        if (mine && !p.auto) UI.toast(`¡Pares! ${n} ficha(s) a la Salida. Lanza de nuevo para mover`, "ok");
       }
       if (p.no_legal_moves) UI.log("Sin jugadas legales", p.color);
     },
@@ -157,17 +164,16 @@ const App = {
         S.turnOver = !!p.turn_over;
         UI.recommendation(p.recommendation);
         if (p.discarded_die) UI.toast(`El dado ${p.discarded_die} no tiene jugada legal y se descarta`, "warn");
-        if (p.extra_roll) UI.toast("¡Pares! Lanza de nuevo", "ok");
+        if (p.extra_roll && !p.auto) UI.toast("¡Pares! Lanza de nuevo", "ok");
       }
       UI.dice(S.lastDice || [0, 0], p.color, false);   // sin volver a girar los dados
       UI.log(`${p.username} movió la ficha ${p.token_index + 1}` + (p.auto ? " (al azar)" : "") +
         (p.captured ? " y ¡capturó! 💥" : ""), p.color);
     },
-    TURN_TIMEOUT(p) {   // límite de tiempo del turno (servidor)
+    TURN_TIMEOUT(p) {   // límite de tiempo: el servidor lanza y mueve al azar por el jugador
       const lim = `${Math.floor(p.seconds / 60)}:${String(p.seconds % 60).padStart(2, "0")}`;
-      UI.log(`${p.username} superó ${lim} min: pierde el turno` +
-        (p.moves ? ` (${p.moves} movimiento(s) al azar)` : ""), p.color);
-      if (p.color === S.myColor) UI.toast(`Se agotó tu tiempo (${lim}): pierdes el turno`, "warn");
+      UI.log(`${p.username} superó ${lim} min: el juego juega su turno al azar`, p.color);
+      if (p.color === S.myColor) UI.toast(`Se agotó tu tiempo (${lim}): el juego jugó por ti al azar`, "warn");
     },
     MOVE_FAIL(p) { UI.toast(p.reason || "Movimiento inválido", "err"); },
     CROWN_OK(p) {
@@ -207,7 +213,8 @@ document.addEventListener("DOMContentLoaded", () => {
   $("pin").addEventListener("keydown", e => { if (e.key === "Enter") App.login(); });
   $("btn-logout").addEventListener("click", () => Account.logout());
   $("btn-connect").addEventListener("click", App.login);
-  $("btn-start").addEventListener("click", () => App.send("GAME_START"));
+  $("btn-start").addEventListener("click", () => ((S.lobby || {}).count || 0) < 2
+    ? UI.toast("Se necesitan mínimo 2 jugadores (puedes añadir Bots)", "warn") : App.send("GAME_START"));
   $("btn-roll").addEventListener("click", App.roll);
   $("btn-stats").addEventListener("click", Stats.open);
   $("btn-stats-lobby").addEventListener("click", Stats.open);
@@ -215,11 +222,17 @@ document.addEventListener("DOMContentLoaded", () => {
   document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => Stats.tab(t.dataset.q)));
   document.querySelectorAll("[data-close]").forEach(b =>
     b.addEventListener("click", () => { $(b.dataset.close).hidden = true; }));
-  document.addEventListener("keydown", e => {
-    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;   // p. ej. escribiendo en el chat
-    if (e.code === "Space" && S.canRoll()) { e.preventDefault(); App.roll(); }
+  document.addEventListener("keydown", e => {   // Espacio = lanzar los dados
+    if (e.code !== "Space" || $("game").hidden) return;
+    const el = e.target, tag = el.tagName;
+    // Con el chat vacío Espacio también lanza; con texto, o en otro control, es de ese control
+    if (el.id === "chat-input" ? el.value !== "" || !S.canRoll()
+        : /^(INPUT|TEXTAREA|SELECT|A)$/.test(tag) || (tag === "BUTTON" && el.id !== "btn-roll")) return;
+    e.preventDefault();                          // nunca desplaza el panel
+    if (!e.repeat && S.canRoll()) App.roll();    // mantener la tecla no relanza
   });
-  setInterval(() => { UI.clock(); UI.turnTimer(); }, 250);
+  $("btn-roll").addEventListener("keyup", e => { if (e.code === "Space") e.preventDefault(); });
+  setInterval(() => { UI.clock(); UI.turnTimer(); UI.rollBtn(); }, 250);
   initBoardInput();
   UI.screen("lobby"); UI.lobbyStep("login-step");
   Account.init();

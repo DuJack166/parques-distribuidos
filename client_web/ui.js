@@ -10,6 +10,12 @@ const BOT_LEVEL = {normal: "Normal", hard: "Difícil"};
 const PIPS = {1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]};
 
 const UI = {
+  /** Botón apagado SIN el atributo `disabled`: en Safari y Firefox un botón
+   *  que se deshabilita al pulsarlo y se rehabilita con el cursor encima no
+   *  recibe el siguiente clic hasta mover el ratón.  Cada acción valida su
+   *  propia condición (App.roll, Bots.add…). */
+  setOff(el, off) { el.classList.toggle("off", !!off); el.setAttribute("aria-disabled", String(!!off)); },
+
   // ── Pantallas ────────────────────────────────────────────────────
   screen(name) {
     $("lobby-overlay").hidden = name === "game";
@@ -34,23 +40,24 @@ const UI = {
       ${p.bot ? `<span class="botchip">🤖 ${BOT_LEVEL[p.bot] || p.bot}</span>` : ""}
       <span class="muted">${COLOR_ES[p.color]}</span>${S.registered && p.username === S.myUser ? '<span class="you">tú</span>' : ""}
       ${p.bot ? `<button class="ghost small bot-x" data-bot-remove="${p.color}" title="Quitar Bot">✕</button>` : ""}</li>`);
-    const empty = '<li class="empty">Nadie en la sala todavía</li>';
-    $("player-list").innerHTML = list.join("") || empty;
-    $("presala-list").innerHTML = list.join("") || empty;
+    // Siempre 4 filas (ocupadas o libres): los botones no se mueven al entrar alguien
+    const rows = list.concat(Array(Math.max(0, 4 - list.length)).fill('<li class="empty">Puesto libre</li>')).join("");
+    $("player-list").innerHTML = rows;
+    $("presala-list").innerHTML = rows;
     $("blocked-list").innerHTML = list.join("");
     $("presala-count").textContent = `(${st.count || 0}/4)`;
     $("lobby-live").innerHTML = (st.players || []).map(p => dot(p.color)).join("") +
       `<span>${st.count || 0}/4 en la sala</span>`;
     $("sala-count").textContent = `${st.count || 0}/4`;
-    $("btn-start").disabled = (st.count || 0) < 2;
+    UI.setOff($("btn-start"), (st.count || 0) < 2);
     $("sala-hint").textContent = (st.count || 0) < 2
       ? "Se necesitan mínimo 2 jugadores para iniciar (puedes añadir Bots)" : "¡Listos! Cualquier jugador puede iniciar";
     if (typeof Bots !== "undefined") Bots.render(st);
     UI.validateLogin();
   },
   validateLogin() {
-    $("btn-connect").disabled = !($("username").value.trim() && S.selColor && S.wsReady &&
-      (typeof Account === "undefined" || Account.pinOk()));
+    UI.setOff($("btn-connect"), !($("username").value.trim() && S.selColor && S.wsReady &&
+      (typeof Account === "undefined" || Account.pinOk())));
   },
 
   // ── Dashboard ────────────────────────────────────────────────────
@@ -67,11 +74,14 @@ const UI = {
               : `🔒 Esperando a que ${whoName} lance el dado inicial (ronda ${S.initialRound})`)
       : !S.playing ? "⏳ Sincronizando relojes (Berkeley)…"
       : mine ? "🟢 Semáforo verde: ¡es tu turno!" : `🔒 Bloqueado por semáforo — turno de ${whoName}`;
-    $("btn-roll").disabled = !S.canRoll();
-    const att = $("jail-attempts");
-    att.hidden = !(mine && S.jailAttempts !== null);
-    att.textContent = `Intentos para sacar pares: ${S.jailAttempts}/3`;
+    UI.rollBtn();
+    $("jail-attempts").textContent = mine && S.jailAttempts !== null && !S.remaining.length
+      ? `Intentos para sacar pares: ${S.jailAttempts}/3` : "";
     UI.players();
+  },
+  rollBtn() {   // también cada 250 ms: el botón nunca queda desfasado del estado
+    if (S.rollInFlight && Date.now() - S.rollAt > 4000) S.rollInFlight = false;  // respuesta perdida
+    UI.setOff($("btn-roll"), !S.canRoll());
   },
   dice(d, owner, animate = true) {
     [$("die1"), $("die2")].forEach((el, k) => {
@@ -86,9 +96,9 @@ const UI = {
   },
   turnTimer() {   // cuenta regresiva del turno (el servidor aplica el límite)
     const el = $("turn-timer"), left = Math.max(0, Math.ceil((S.turnDeadline - Date.now()) / 1000));
-    el.hidden = !(S.playing && S.turnDeadline);
-    el.textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
-    el.classList.toggle("urgent", left <= 15);
+    const on = (S.playing || S.initialPhase) && S.turnDeadline;   // sin `hidden`: no mueve el panel
+    el.textContent = on ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "\u00a0";
+    el.classList.toggle("urgent", !!on && left <= 15);
   },
   recommendation(rec) { Rec.render(rec); },   // tarjeta en recommend.js
   crownBanner(on) { $("crown-banner").hidden = !on; },

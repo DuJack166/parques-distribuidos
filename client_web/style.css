@@ -11,7 +11,7 @@
 html, body { width: 100vw; height: 100vh; overflow: hidden; background: var(--bg);
   color: var(--text); font: 14px/1.4 Inter, system-ui, sans-serif; }
 button { font: inherit; cursor: pointer; border: 0; border-radius: 10px; }
-button:disabled { opacity: .45; cursor: not-allowed; }
+button:disabled, button.off { opacity: .45; cursor: not-allowed; }
 .muted { color: var(--muted); } .small { font-size: 12px; } .mt { margin-top: 12px; }
 .dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%;
   border: 2px solid #fff; vertical-align: -1px; margin-right: 6px; flex: none; }
@@ -19,8 +19,8 @@ button:disabled { opacity: .45; cursor: not-allowed; }
   border-radius: 6px; background: var(--accent); color: #0b1220; }
 .primary { width: 100%; padding: 12px; font-weight: 700; color: #fff;
   background: linear-gradient(135deg, #2563eb, #7c3aed); transition: transform .1s, filter .2s; }
-.primary:not(:disabled):hover { filter: brightness(1.12); }
-.primary:not(:disabled):active { transform: scale(.98); }
+.primary:not(:disabled):not(.off):hover { filter: brightness(1.12); }
+.primary:not(:disabled):not(.off):active { filter: brightness(.92); }
 .ghost { background: transparent; color: var(--muted); padding: 6px 10px; border: 1px solid var(--line); }
 .ghost:hover { color: var(--text); border-color: var(--accent); }
 .err { color: var(--err); min-height: 18px; margin-top: 8px; font-size: 13px; }
@@ -60,7 +60,8 @@ kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(25
 .cbtn.taken:disabled { opacity: .7; }
 .taken-by { font-size: 11px; font-weight: 500; color: var(--warn); }
 .taken-by:empty { display: none; }
-#presala-list li.empty { color: var(--muted); justify-content: center; }
+#player-list li, #presala-list li { min-height: 44px; }
+.plist li.empty { color: var(--muted); justify-content: center; border-style: dashed; }
 .sala-header { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 12px; }
 .badge { padding: 3px 10px; border-radius: 20px; background: var(--accent); color: #0b1220; }
 .plist { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
@@ -98,9 +99,10 @@ kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(25
 
 #card-turn { border-left: 5px solid var(--turn); transition: border-color .3s; }
 #turn-name { font-size: 20px; font-weight: 800; display: flex; align-items: center; }
-.lock { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600; }
+.lock { margin-top: 8px; padding: 7px 10px; border-radius: 8px; font-size: 12.5px; font-weight: 600;
+  min-height: 49px; display: flex; align-items: center; }
 .lock.closed { background: rgba(239,68,68,.12); color: #fca5a5; }
-.turn-timer { margin-top: 6px; font: 700 13px ui-monospace, Menlo, monospace; color: #cbd5e1; }
+.turn-timer { margin-top: 6px; min-height: 18px; font: 700 13px ui-monospace, Menlo, monospace; color: #cbd5e1; }
 .turn-timer.urgent { color: #fca5a5; }
 .lock.open { background: rgba(34,197,94,.15); color: #86efac; animation: glow 1.6s infinite; }
 @keyframes glow { 50% { box-shadow: 0 0 0 4px rgba(34,197,94,.18); } }
@@ -113,7 +115,8 @@ kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(25
 .die i.on { background: #111827; }
 .die.roll { animation: roll .45s ease-out; }
 @keyframes roll { 0% { transform: rotate(-200deg) scale(.6); } 100% { transform: none; } }
-#dice-remaining, #jail-attempts { text-align: center; margin-bottom: 8px; color: #cbd5e1; }
+/* Alto fijo: el botón «Lanzar dados» no se mueve cuando cambia el texto */
+.dice-status { min-height: 18px; text-align: center; margin-bottom: 8px; color: #cbd5e1; }
 #jail-attempts { color: var(--warn); font-weight: 600; }
 .crown { margin-bottom: 8px; padding: 8px 10px; border-radius: 8px; font-size: 12.5px;
   font-weight: 600; color: #fde68a; background: rgba(250,204,21,.12); border: 1px dashed var(--gold); }

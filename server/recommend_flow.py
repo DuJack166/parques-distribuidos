@@ -48,8 +48,8 @@ class RecommendMixin:
         """(Con ``_state_lock``) agenda la recomendación del turno actual."""
         self._rec_seq += 1
         remaining = list(self.remaining_dice.get(color, []))
-        if session.get("bot") or not remaining:
-            return
+        if session.get("bot") or not remaining or self._auto:
+            return  # Bots y turnos jugados por el servidor: sin consejo
         job = (self._rec_seq, session, color,
                from_engine(self.engine, self._turn_order()),
                tuple(self._pending_dice[color]), remaining)

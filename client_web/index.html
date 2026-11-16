@@ -45,7 +45,7 @@
           <button class="cbtn" data-color="blue"><span class="dot" style="background:#2f4fe0"></span><span class="cn">Azul<small class="taken-by"></small></span></button>
           <button class="cbtn" data-color="yellow"><span class="dot" style="background:#f2cf1d"></span><span class="cn">Amarillo<small class="taken-by"></small></span></button>
         </div>
-        <button id="btn-connect" class="primary" disabled>Entrar a la sala</button>
+        <button id="btn-connect" class="primary off" aria-disabled="true">Entrar a la sala</button>
         <p id="lobby-error" class="err" role="alert"></p>
         <label>Jugadores en la sala <span id="presala-count" class="muted"></span></label>
         <ul id="presala-list" class="plist" aria-live="polite"></ul>
@@ -66,7 +66,7 @@
           </div>
         </div>
         <p id="sala-hint" class="muted small"></p>
-        <button id="btn-start" class="primary" disabled>Iniciar partida</button>
+        <button id="btn-start" class="primary off" aria-disabled="true">Iniciar partida</button>
       </div>
 
       <div id="blocked-step" hidden>
@@ -93,16 +93,15 @@
         <div class="card-label">Turno actual</div>
         <div id="turn-name">Preparando…</div>
         <div id="turn-lock" class="lock closed"></div>
-        <div id="turn-timer" class="turn-timer" hidden></div>
+        <div id="turn-timer" class="turn-timer">&nbsp;</div>
       </div>
 
       <div class="card" id="card-dice">
         <div class="card-label">Dados <span id="dice-owner" class="owner"></span></div>
         <div class="dice-row"><div class="die" id="die1"></div><div class="die" id="die2"></div></div>
-        <div id="dice-remaining" class="small"></div>
-        <div id="jail-attempts" class="small" hidden></div>
+        <div class="dice-status small"><span id="dice-remaining"></span><span id="jail-attempts"></span></div>
         <div id="crown-banner" class="crown" hidden>👑 ¡Tres pares seguidos! Haz clic en una ficha resaltada para coronarla.</div>
-        <button id="btn-roll" class="primary" disabled>🎲 Lanzar dados <kbd>Espacio</kbd></button>
+        <button id="btn-roll" class="primary off" aria-disabled="true">🎲 Lanzar dados <kbd>Espacio</kbd></button>
       </div>
 
       <div class="card ia" id="card-ia" hidden>
