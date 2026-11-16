@@ -25,19 +25,21 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `GAME_START` | `{}` | Solo jugadores registrados, con 2 a 4 jugadores. |
 | `SYNC_RESPONSE` | `{local_time}` | Respuesta a `SYNC_REQUEST` (epoch en segundos). |
 | `ROLL_DICE` | `{}` | Solo el jugador en turno (semáforo). En la fase `TIRO_INICIAL` lanza el dado inicial. |
-| `DRAG_MOVE` | `{token_index, origin, destination, dice_value}` | `dice_value` ∈ {d1, d2, d1+d2}. `origin = -1` saca una ficha de la cárcel con pares sin usar. |
+| `DRAG_MOVE` | `{token_index, origin, destination, dice_value}` | `dice_value` ∈ {d1, d2, d1+d2}. Cada dado se puede jugar por separado (incluso sobre la ficha que acaba de capturar). `origin = -1` se rechaza: las fichas salen de la cárcel automáticamente con pares (ver `DICE_RESULT.jail_result`). |
 | `CROWN_SELECT` | `{token_index}` | Solo tras el premio de 3 pares (`crown_reward`). |
+| `BOT_ADD` / `BOT_REMOVE` | `{color, difficulty}` / `{color}` | Solo en la pre-sala. `difficulty` ∈ `normal, hard`; máximo 3 Bots. El Bot entra como cliente TCP con `AUTH_LOGIN {bot_ticket}`. |
+| `CHAT_SEND` | `{text, client_id}` | Máx. 200 caracteres; 1 mensaje cada 1.2 s; `client_id` evita duplicados. |
 | `STATS_QUERY` | `{query_type, username?}` | Permitido **sin registro** (solo lectura). `top_winners`, `player_stats`, `match_history`, `player_probability`, `registered_users`, `live_probabilities` (o `win_probability`). |
 
 ## 3. Servidor → Cliente
 
 | type | payload |
 |---|---|
-| `LOBBY_STATE` | `{players:[{username,color}], count, taken_colors, slots:[{color, username\|null}], started, phase, min, max}`. Se difunde a **todas** las conexiones (pre-sala en vivo). `phase` ∈ `LOBBY, SYNC, TIRO_INICIAL, JUEGO`. |
-| `AUTH_OK` | `{players, your_color, username, token, new_user}`. El cliente guarda `{username, token}` en `localStorage` (nunca el PIN). |
+| `LOBBY_STATE` | `{players:[{username,color,bot}], count, taken_colors, slots:[{color, username\|null, bot}], started, phase, bots, max_bots, min, max}`. `bot` ∈ `null, "normal", "hard"`. Se difunde a **todas** las conexiones (pre-sala en vivo). `phase` ∈ `LOBBY, SYNC, TIRO_INICIAL, JUEGO`. |
+| `AUTH_OK` | `{players, your_color, username, token, new_user, ai}`. `ai`: `{enabled, provider, model}` (nunca incluye claves). El cliente guarda `{username, token}` en `localStorage` (nunca el PIN). |
 | `AUTH_FAIL` | `{reason, locked?, field?, token_invalid?}`. `locked: true` indica partida en curso (sala bloqueada). `field: "pin"` señala un PIN inválido/incorrecto (5 fallos seguidos bloquean el nombre 60 s); `token_invalid: true` pide volver a escribir el PIN. Los nombres repetidos se rechazan sin distinguir mayúsculas. |
 | `PLAYER_JOINED` / `PLAYER_LEFT` | `{username, color, player_count?}` |
-| `GAME_STARTED` | `{players}` |
+| `GAME_STARTED` | `{players, ai}` |
 | `SYNC_REQUEST` | `{server_time}` |
 | `SYNC_RESULT` | `{offset, server_offset, master_time, source}`. `source` ejemplos: `"NTP time.aws.com"`, `"NTP pool.ntp.org"`, `"HTTP worldtimeapi.org"`, `"local (fallback)"`. |
 | `INITIAL_DICE` | `{username, color, dice:[d1,d2], total, round}` |
@@ -45,12 +47,15 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `TURN_ORDER` | `{order:[color…], dice_results, first}` |
 | `BOARD_STATE` | `{positions:{color:[p0..p3]}}` |
 | `TURN_START` | `{color, username, phase, jail_attempts_left}`. `phase: "initial"` (fase `TIRO_INICIAL`, añade `round`, `contenders`, `results`) o `"game"`. |
-| `DICE_RESULT` | `{color, username, dice, is_pair, extra_roll, crown_reward, crownable, jail_result, jail_consumed, remaining_dice, no_legal_moves, turn_over, recommendation, positions, all_positions}`. `recommendation`: `{reason, category, label, token_index?, origin?, destination?, dice_value?, risk?, alternatives?, summary?}`; `category` ∈ `crown, capture, safe, jail, advance, none`. |
+| `DICE_RESULT` | `{color, username, dice, is_pair, extra_roll, crown_reward, crownable, jail_result, jail_consumed, remaining_dice, no_legal_moves, turn_over, recommendation, positions, all_positions}`. `recommendation`: `{reason, category, label, token_index?, origin?, destination?, dice_value?, risk?, alternatives?, summary?}`; `category` ∈ `crown, capture, safe, jail, advance, none`. `jail_result`: `{released, released_count, turn_lost, attempts_left}` o `null`; con pares y fichas en la cárcel salen las 4 en la primera salida de la partida (cualquier par); después, todas con 1-1/6-6 o máximo 2 con 2-2…5-5, `jail_consumed: true`, `remaining_dice: []` y el jugador vuelve a lanzar. Los 3 intentos (`attempts_left`) solo aplican con 0 fichas activas. |
 | `MOVE_OK` | `{color, username, token_index, origin, destination, positions, captured, remaining_dice, discarded_die, recommendation, extra_roll, turn_over}` |
 | `MOVE_FAIL` | `{reason}` |
 | `CROWN_OK` | `{success, color, username, token_index, positions}` |
-| `GAME_OVER` | `{winner, color, reason: "meta" \| "abandono", positions}`. Luego el lobby se reabre y todos deben volver a registrarse. |
+| `GAME_OVER` | `{winner, color, reason: "meta" \| "abandono", positions, bot_lines:[{username,color,text}]}`. Si no queda ningún humano la partida termina por abandono sin ganador. Luego el lobby se reabre y todos deben volver a registrarse. |
 | `STATS_RESPONSE` | `{query_type, …resultados}`. `player_probability` → `{username, matches, wins, win_rate, smoothed_rate, live_progress, probability, method}`; `registered_users` → `{results:[username]}`; usuario inexistente → `{error}`. |
+| `RECOMMENDATION` | **Privado**, solo al humano en turno: `{seq, token_index, origin, destination, dice_value, plan:[…], category, label, reason, benefits, metrics:{captured, risk_before, risk_after, risk_hits, capture_chance_next, steps, safe}, options:[{rank, summary, delta, risk_after}], alternatives, engine, ai:{enabled, provider, model, pending}}`. `DICE_RESULT.recommendation` y `MOVE_OK.recommendation` solo llevan avisos públicos (cárcel, coronar, sin jugadas) o `null`. |
+| `AI_EXPLANATION` | `{seq, text \| null, source}`. Redacción de la IA generativa para la recomendación `seq`; `text: null` ⇒ queda la explicación del motor. |
+| `CHAT_MSG` | `{id, username, color, text, kind: "human" \| "bot", ts}` |
 | `ERROR` | `{reason}` (por ejemplo, `"Bloqueado por semáforo: no es tu turno"`) |
 
 ## 4. Flujo de una partida

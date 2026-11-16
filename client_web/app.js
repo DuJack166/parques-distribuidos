@@ -142,7 +142,11 @@ const App = {
       UI.dice(p.dice, p.color);
       UI.recommendation(p.recommendation);
       UI.log(`${p.username} sacó ${p.dice[0]} y ${p.dice[1]}` + (p.is_pair ? " (¡pares!)" : ""), p.color);
-      if (p.jail_consumed) UI.log("Fichas a la Salida", p.color);
+      if (p.jail_consumed) {
+        const n = (p.jail_result || {}).released_count || 0;
+        UI.log(`${n} ficha(s) salen de la cárcel a la Salida`, p.color);
+        if (mine) UI.toast(`¡Pares! ${n} ficha(s) a la Salida. Lanza de nuevo para mover`, "ok");
+      }
       if (p.no_legal_moves) UI.log("Sin jugadas legales", p.color);
     },
     MOVE_OK(p) {
@@ -197,17 +201,16 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btn-connect").addEventListener("click", App.login);
   $("btn-start").addEventListener("click", () => App.send("GAME_START"));
   $("btn-roll").addEventListener("click", App.roll);
-  $("btn-ia").addEventListener("click", () => {
-    const r = App.lastRec;
-    if (r) App.move(r.token_index, r.origin, r.destination, r.dice_value);
-  });
   $("btn-stats").addEventListener("click", Stats.open);
   $("btn-stats-lobby").addEventListener("click", Stats.open);
   $("prob-search").addEventListener("submit", Stats.searchProbability);
   document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => Stats.tab(t.dataset.q)));
   document.querySelectorAll("[data-close]").forEach(b =>
     b.addEventListener("click", () => { $(b.dataset.close).hidden = true; }));
-  document.addEventListener("keydown", e => { if (e.code === "Space" && S.canRoll()) { e.preventDefault(); App.roll(); } });
+  document.addEventListener("keydown", e => {
+    if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;   // p. ej. escribiendo en el chat
+    if (e.code === "Space" && S.canRoll()) { e.preventDefault(); App.roll(); }
+  });
   setInterval(UI.clock, 250);
   initBoardInput();
   UI.screen("lobby"); UI.lobbyStep("login-step");

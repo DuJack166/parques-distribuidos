@@ -1,37 +1,26 @@
 # Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-# server/advisor_risk.py – Evaluación de riesgo de captura para el recomendador.
-"""
-Mide cuántas fichas rivales podrían capturar una ficha en una casilla
-con su próximo tiro (un dado o la suma: 1..12 casillas detrás).
+# server/advisor_risk.py – Riesgo de captura (fachada sobre server/ai/dice.py).
+"""Compatibilidad con el recomendador anterior.
 
-Usa ``compute_destination`` del rival para respetar que los rivales
-giran hacia su propio pasillo y nunca recorren pasillos ajenos.  Una
-casilla de Seguro, Salida, el pasillo propio o la Meta tienen riesgo 0.
+El riesgo ya no se estima con distancias (1..12 casillas): se calcula
+con los 36 tiros reales de cada rival (``server.ai.dice.reach``), que
+respetan el giro al pasillo propio, los seguros y la Meta.
 """
 from __future__ import annotations
 
-from server.board_rules import COMMON_TRACK, GOAL, JAIL, compute_destination
-
-_MAX_REACH: int = 12  # 6 + 6
+from server.ai.dice import reach
+from server.board_rules import COMMON_TRACK
 
 
 def threat_at(engine, color: str, square: int) -> int:
-    """Número de fichas rivales que alcanzan *square* con un tiro."""
-    if square in (JAIL, GOAL) or square >= COMMON_TRACK \
-            or engine.is_safe_position(color, square):
+    """Número de fichas rivales que pueden caer en *square* con su
+    próximo tiro (0 si la casilla es protegida para *color*)."""
+    if not 0 <= square < COMMON_TRACK or engine.is_safe_position(color, square):
         return 0
-    threats = 0
-    for rival, positions in engine.get_all_positions().items():
-        if rival == color:
-            continue
-        for pos in positions:
-            if pos == JAIL or pos == GOAL or pos >= COMMON_TRACK:
-                continue
-            dist = (square - pos) % COMMON_TRACK
-            if 1 <= dist <= _MAX_REACH and \
-                    compute_destination(rival, pos, dist) == square:
-                threats += 1
-    return threats
+    return sum(1 for rival, positions in engine.get_all_positions().items()
+               if rival != color
+               for pos in positions
+               if 0 <= pos < COMMON_TRACK and reach(rival, pos)[square])
 
 
 def escapes_threat(engine, color: str, origin: int, destination: int) -> bool:

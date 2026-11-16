@@ -21,6 +21,7 @@ from server.board_rules import (  # noqa: F401  (re-exportados)
     _SAFES,
     compute_destination,
     is_hallway_of,
+    jail_release_count,
 )
 
 
@@ -34,6 +35,7 @@ class BoardEngine:
         self._positions: dict[str, list[int]] = {}   # color → 4 posiciones
         self._pairs_count: dict[str, int] = {}       # pares seguidos en turno
         self._jail_attempts: dict[str, int] = {}     # intentos de cárcel
+        self._first_exit_done: dict[str, bool] = {}  # ¿ya salió la 1.ª vez?
         self.MAX_JAIL_ATTEMPTS: int = 3
 
     # ── Registro de jugadores ───────────────────────────────────────
@@ -45,12 +47,14 @@ class BoardEngine:
         self._positions[color] = [JAIL] * _TOKENS_PER_PLAYER
         self._pairs_count[color] = 0
         self._jail_attempts[color] = 0
+        self._first_exit_done[color] = False
 
     def remove_player(self, color: str) -> None:
         """Elimina un jugador (desconexión); sus fichas salen del tablero."""
         self._positions.pop(color, None)
         self._pairs_count.pop(color, None)
         self._jail_attempts.pop(color, None)
+        self._first_exit_done.pop(color, None)
 
     # ── Consulta de estado ──────────────────────────────────────────
 
@@ -67,10 +71,9 @@ class BoardEngine:
         return all(p == JAIL for p in self._positions[color])
 
     def none_on_board(self, color: str) -> bool:
-        """¿No tiene fichas en juego (todas en cárcel o meta, ≥1 en cárcel)?
-
-        En ese caso el jugador usa los 3 intentos para sacar pares.
-        """
+        """¿0 fichas activas en el recorrido (todas en cárcel o meta, ≥1
+        en cárcel)?  Solo entonces hay 3 intentos para sacar pares; con al
+        menos una ficha en juego el turno es un lanzamiento normal."""
         ps = self._positions[color]
         return JAIL in ps and all(p in (JAIL, GOAL) for p in ps)
 
@@ -99,22 +102,50 @@ class BoardEngine:
         """Devuelve cuántos intentos de salida de cárcel le quedan."""
         return self.MAX_JAIL_ATTEMPTS - self._jail_attempts.get(color, 0)
 
-    # ── Salida de cárcel ────────────────────────────────────────────
+    # ── Salida de cárcel (SPEC §3) ──────────────────────────────────
+
+    def jail_count(self, color: str) -> int:
+        """Número de fichas de *color* en la cárcel."""
+        return self._positions[color].count(JAIL)
+
+    def jail_release_count(self, color: str, dice: tuple[int, int]) -> int:
+        """Fichas que salen **obligatoriamente** con este tiro (solo pares).
+
+        * Primera salida de la partida: cualquier par saca las 4.
+        * Tras capturas: 1-1 y 6-6 sacan todas las encarceladas;
+          2-2, 3-3, 4-4 y 5-5 sacan máximo 2.
+        """
+        if dice[0] != dice[1]:
+            return 0
+        return jail_release_count(self.jail_count(color), dice[0],
+                                  self._first_exit_done.get(color, False))
+
+    def release_from_jail(self, color: str, dice: tuple[int, int]) -> list[int]:
+        """Saca a la Salida las fichas que exige :meth:`jail_release_count`
+        (las de menor índice) y devuelve sus índices.  La Salida es
+        casilla protegida, por lo que nunca hay captura."""
+        n = self.jail_release_count(color, dice)
+        released = [i for i, p in enumerate(self._positions[color])
+                    if p == JAIL][:n]
+        for i in released:
+            self._positions[color][i] = _EXITS[color]
+        if released:
+            self._first_exit_done[color] = True
+        return released
+
+    def first_exit_done(self, color: str) -> bool:
+        """¿El jugador ya hizo su primera salida de la cárcel?"""
+        return self._first_exit_done.get(color, False)
 
     def attempt_jail_exit(self, color: str, dice: tuple[int, int]) -> dict:
-        """Intenta sacar fichas de la cárcel con un tiro (todas en cárcel).
+        """Tiro con todas las fichas disponibles en la cárcel (3 intentos).
 
-        Con pares saca TODAS las fichas encarceladas a la Salida.
+        Con pares saca las fichas que marca la regla de presadas.
         Devuelve ``released``, ``released_count``, ``turn_lost`` y
         ``attempts_left``.
         """
         if dice[0] == dice[1]:
-            exit_sq = _EXITS[color]
-            released = 0
-            for i, pos in enumerate(self._positions[color]):
-                if pos == JAIL:
-                    self._positions[color][i] = exit_sq
-                    released += 1
+            released = len(self.release_from_jail(color, dice))
             self._jail_attempts[color] = 0
             return {"released": released > 0, "released_count": released,
                     "turn_lost": False,
@@ -128,16 +159,6 @@ class BoardEngine:
             self.MAX_JAIL_ATTEMPTS - self._jail_attempts[color])
         return {"released": False, "released_count": 0,
                 "turn_lost": turn_lost, "attempts_left": attempts_left}
-
-    def exit_jail_token(self, color: str, token_index: int) -> dict:
-        """Saca UNA ficha de la cárcel a su Salida (pares con fichas mixtas).
-
-        La Salida es casilla protegida, por lo que nunca hay captura.
-        """
-        if self._positions[color][token_index] != JAIL:
-            return {"valid": False, "captured": False}
-        self._positions[color][token_index] = _EXITS[color]
-        return {"valid": True, "captured": False}
 
     # ── Registro de dados (pares consecutivos) ──────────────────────
 
@@ -196,8 +217,13 @@ class BoardEngine:
 
     def force_position(self, color: str, token_index: int,
                        position: int) -> None:
-        """Coloca una ficha en una posición arbitraria (uso en tests)."""
+        """Coloca una ficha en una posición arbitraria (uso en tests).
+
+        Poner una ficha fuera de la cárcel simula que el jugador ya hizo
+        su primera salida (las siguientes siguen la regla tras captura)."""
         self._positions[color][token_index] = position
+        if position != JAIL:
+            self._first_exit_done[color] = True
 
     # ── Lógica interna de captura ───────────────────────────────────
 

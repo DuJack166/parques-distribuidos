@@ -22,6 +22,10 @@ from server.db_backend import Database
 _DEFAULT_DB_PATH: str = "parques_stats.db"
 _TOKENS_PER_PLAYER: int = 4
 _MAX_PROGRESS_PER_TOKEN: int = 68 + 7  # fórmula heredada sin color
+# Partidas ganadas por un humano (el ganador no está marcado como Bot)
+_HUMAN_WINNER: str = (
+    "NOT EXISTS (SELECT 1 FROM match_players b WHERE b.match_id = m.match_id "
+    "AND LOWER(b.username) = LOWER(m.winner) AND b.is_bot = 1)")
 
 
 def _ts(value) -> str:
@@ -95,15 +99,20 @@ class StatsDB:
     # ── Partidas ────────────────────────────────────────────────────
 
     def save_match(self, winner: str, players: list[dict[str, str]]) -> int:
-        """Persiste una partida (*players*: ``[{username, color}]``) y
-        devuelve su ID (transacción atómica)."""
+        """Persiste una partida y devuelve su ID (transacción atómica).
+
+        *players*: ``[{username, color, is_bot?}]``.  Los Bots quedan
+        marcados: figuran en el historial de los humanos, pero no en el
+        ranking ni en las estadísticas por jugador."""
         with self._db.transaction():
             match_id = int(self._q(
                 "INSERT INTO matches (winner) VALUES (?) RETURNING match_id",
                 (winner,))[0]["match_id"])
             for p in players:
-                self._q("INSERT INTO match_players (match_id, username, color) "
-                        "VALUES (?, ?, ?)", (match_id, p["username"], p["color"]))
+                self._q("INSERT INTO match_players "
+                        "(match_id, username, color, is_bot) VALUES (?, ?, ?, ?)",
+                        (match_id, p["username"], p["color"],
+                         1 if p.get("is_bot") else 0))
         return match_id
 
     # ── Consultas ───────────────────────────────────────────────────
@@ -111,8 +120,9 @@ class StatsDB:
     def top_winners(self, limit: int = 10) -> list[dict]:
         """``[{username, wins, matches}]`` ordenado por victorias."""
         rows = self._q(
-            "SELECT MIN(winner) AS username, COUNT(*) AS wins FROM matches "
-            "GROUP BY LOWER(winner) ORDER BY wins DESC, LOWER(MIN(winner)) "
+            "SELECT MIN(m.winner) AS username, COUNT(*) AS wins FROM matches m "
+            f"WHERE {_HUMAN_WINNER} "
+            "GROUP BY LOWER(m.winner) ORDER BY wins DESC, LOWER(MIN(m.winner)) "
             "LIMIT ?", (limit,))
         return [{"username": r["username"], "wins": int(r["wins"]),
                  "matches": self.player_stats(r["username"])["total_matches"]}
@@ -121,10 +131,10 @@ class StatsDB:
     def player_stats(self, username: str) -> dict:
         """``{username, total_matches, wins, win_rate}`` (tasa cruda)."""
         total = int(self._q("SELECT COUNT(*) AS c FROM match_players "
-                            "WHERE LOWER(username) = LOWER(?)",
+                            "WHERE LOWER(username) = LOWER(?) AND is_bot = 0",
                             (username,))[0]["c"])
-        wins = int(self._q("SELECT COUNT(*) AS c FROM matches "
-                           "WHERE LOWER(winner) = LOWER(?)",
+        wins = int(self._q("SELECT COUNT(*) AS c FROM matches m "
+                           f"WHERE LOWER(m.winner) = LOWER(?) AND {_HUMAN_WINNER}",
                            (username,))[0]["c"])
         return {"username": username, "total_matches": total, "wins": wins,
                 "win_rate": wins / total if total > 0 else 0.0}
@@ -135,18 +145,20 @@ class StatsDB:
         rows = self._q(
             "SELECT m.match_id, m.winner, m.played_at, mp.color "
             "FROM matches m JOIN match_players mp ON m.match_id = mp.match_id "
-            "WHERE LOWER(mp.username) = LOWER(?) "
+            "WHERE LOWER(mp.username) = LOWER(?) AND mp.is_bot = 0 "
             "ORDER BY m.played_at DESC, m.match_id DESC LIMIT ?",
             (username, limit))
         out = []
         for r in rows:
-            names = self._q("SELECT username FROM match_players "
+            names = self._q("SELECT username, is_bot FROM match_players "
                             "WHERE match_id = ? ORDER BY LOWER(username)",
                             (r["match_id"],))
             out.append({"match_id": r["match_id"], "winner": r["winner"],
                         "played_at": _ts(r["played_at"]), "color": r["color"],
                         "won": str(r["winner"]).casefold() == username.casefold(),
-                        "participants": ", ".join(n["username"] for n in names)})
+                        "participants": ", ".join(
+                            ("🤖 " if n["is_bot"] else "") + n["username"]
+                            for n in names)})
         return out
 
     # ── Probabilidad de ganar en vivo (SPEC.md §5) ──────────────────

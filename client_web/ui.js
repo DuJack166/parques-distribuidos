@@ -6,6 +6,7 @@ const $ = id => document.getElementById(id);
 const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => (
   {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
 const dot = c => `<span class="dot" style="background:${COLORS[c] || "#888"}"></span>`;
+const BOT_LEVEL = {normal: "Normal", hard: "Difícil"};
 const PIPS = {1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]};
 
 const UI = {
@@ -30,7 +31,9 @@ const UI = {
       if (b.disabled && b.classList.contains("sel")) { b.classList.remove("sel"); S.selColor = ""; }
     });
     const list = (st.players || []).map(p => `<li>${dot(p.color)}<b>${esc(p.username)}</b>
-      <span class="muted">${COLOR_ES[p.color]}</span>${S.registered && p.username === S.myUser ? '<span class="you">tú</span>' : ""}</li>`);
+      ${p.bot ? `<span class="botchip">🤖 ${BOT_LEVEL[p.bot] || p.bot}</span>` : ""}
+      <span class="muted">${COLOR_ES[p.color]}</span>${S.registered && p.username === S.myUser ? '<span class="you">tú</span>' : ""}
+      ${p.bot ? `<button class="ghost small bot-x" data-bot-remove="${p.color}" title="Quitar Bot">✕</button>` : ""}</li>`);
     const empty = '<li class="empty">Nadie en la sala todavía</li>';
     $("player-list").innerHTML = list.join("") || empty;
     $("presala-list").innerHTML = list.join("") || empty;
@@ -41,7 +44,8 @@ const UI = {
     $("sala-count").textContent = `${st.count || 0}/4`;
     $("btn-start").disabled = (st.count || 0) < 2;
     $("sala-hint").textContent = (st.count || 0) < 2
-      ? "Se necesitan mínimo 2 jugadores para iniciar" : "¡Listos! Cualquier jugador puede iniciar";
+      ? "Se necesitan mínimo 2 jugadores para iniciar (puedes añadir Bots)" : "¡Listos! Cualquier jugador puede iniciar";
+    if (typeof Bots !== "undefined") Bots.render(st);
     UI.validateLogin();
   },
   validateLogin() {
@@ -80,24 +84,7 @@ const UI = {
       ? `Por mover: ${S.remaining.join(" y ")}` + (S.remaining.length === 2 ? ` (o ${S.remaining[0] + S.remaining[1]})` : "")
       : "";
   },
-  recommendation(rec) {
-    const card = $("card-ia");
-    const mine = S.isMyTurn();
-    const can = !!rec && rec.destination !== undefined && rec.destination !== null;
-    App.lastRec = can && mine ? rec : null;
-    card.hidden = !rec || !mine;
-    if (!rec || !mine) return;
-    $("rec-label").textContent = rec.label || "";
-    $("rec-text").textContent = rec.reason || "";
-    const risk = $("rec-risk");
-    risk.hidden = !can;
-    risk.className = "small " + (rec.risk ? "risky" : "safe");
-    risk.textContent = !can ? "" : rec.risk
-      ? `⚠ Riesgo: ${rec.risk} ficha(s) rival(es) la alcanzan` : "🛡 Sin riesgo de captura inmediata";
-    $("btn-ia").hidden = !can;
-    $("rec-move").textContent = can ? `Ficha ${rec.token_index + 1} · dado ${rec.dice_value}` +
-      (rec.alternatives ? ` · mejor de ${rec.alternatives} jugadas` : "") : "";
-  },
+  recommendation(rec) { Rec.render(rec); },   // tarjeta en recommend.js
   crownBanner(on) { $("crown-banner").hidden = !on; },
   clock() {
     if (S.clockSource === null) return;
@@ -113,6 +100,7 @@ const UI = {
       const pos = S.positions[c] || [], goal = pos.filter(v => v === GOAL).length;
       const out = pos.filter(v => v !== JAIL && v !== GOAL).length;
       return `<li class="${c === S.currentTurn ? "active" : ""}">${dot(c)}<b>${esc(p.username)}</b>
+        ${p.bot ? `<span class="botchip">🤖 ${BOT_LEVEL[p.bot] || ""}</span>` : ""}
         ${p.username === S.myUser ? '<span class="you">tú</span>' : ""}
         <span class="chips">🏁${goal} · 🎯${out} · 🔒${pos.length - goal - out}</span></li>`;
     }).join("");
@@ -134,5 +122,7 @@ const UI = {
     $("over-title").innerHTML = p.winner ? `${dot(p.color)} ¡${esc(p.winner)} gana!` : "Partida terminada";
     $("over-text").textContent = p.reason === "abandono"
       ? "Los demás jugadores abandonaron la partida." : "Coronó sus 4 fichas en la Meta.";
+    $("over-lines").innerHTML = (p.bot_lines || []).map(l =>
+      `<li>${dot(l.color)}<b>${esc(l.username)}:</b> ${esc(l.text)}</li>`).join("");
   },
 };

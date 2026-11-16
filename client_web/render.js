@@ -7,6 +7,34 @@ const boardImg = new Image();
 boardImg.src = "/static/board_bg.png";
 let canvasEl = null, ctx2d = null, drag = null, hoverTok = null;
 
+/** Distancia de un punto a la recta que pasa por el segmento [p, q]. */
+function lineDist(pt, [p, q]) {
+  const dx = q[0] - p[0], dy = q[1] - p[1];
+  return Math.abs(dy * (pt[0] - p[0]) - dx * (pt[1] - p[1])) / Math.hypot(dx, dy);
+}
+
+const LINE_CLEAR = 4.5;  // media línea negra + borde blanco de la ficha
+
+/** Centros y radio para n fichas en una cuña de curva: apiladas a lo largo
+ *  del eje radial (del arco interior al exterior), centradas en el radio
+ *  medio y siempre dentro del área blanca (sin tocar las líneas negras). */
+function curveSlots(geo, n) {
+  const {pi, po, edges} = geo, L = Math.hypot(po[0] - pi[0], po[1] - pi[1]);
+  const fits = (s, r) => {
+    const pt = lerp(pi, po, s);
+    return s * L >= r + LINE_CLEAR && (1 - s) * L >= r + LINE_CLEAR &&
+      edges.every(e => lineDist(pt, e) >= r + LINE_CLEAR);
+  };
+  for (const shift of [0, 0.05, 0.1, 0.15, 0.2]) {   // si no cabe, hacia afuera (más ancho)
+    for (let r = n === 1 ? 22 : 17; r >= 10; r--) {
+      const gap = (2 * r + 3) / L, s0 = 0.5 + shift - gap * (n - 1) / 2;
+      const ss = Array.from({length: n}, (_, k) => s0 + k * gap);
+      if (ss.every(s => fits(s, r))) return ss.map(s => [...lerp(pi, po, s), r]);
+    }
+  }
+  return Array.from({length: n}, (_, k) => [...lerp(pi, po, 0.2 + 0.6 * k / Math.max(1, n - 1)), 9]);
+}
+
 /** Posición en píxeles (espacio de la imagen) de cada ficha, con apilado. */
 function layoutTokens(positions) {
   const groups = {};
@@ -19,10 +47,14 @@ function layoutTokens(positions) {
   const out = [];
   for (const members of Object.values(groups)) {
     const n = members.length;
+    const first = cellOf(members[0].col, members[0].pos, members[0].idx);
+    const slots = first[2] === "c" ? curveSlots(first[3], n) : null;
     members.forEach((m, k) => {
       const [cx, cy, o] = cellOf(m.col, m.pos, m.idx);
       let x = cx, y = cy, r = o === "j" ? 27 : 22;
-      if (n > 1) {
+      if (slots) {                             // cuña de curva: eje radial
+        [x, y, r] = slots[k];
+      } else if (n > 1) {
         if (o === "h" || o === "v") {          // fila a lo largo de la celda
           const off = (k - (n - 1) / 2) * 36;
           if (o === "h") x += off; else y += off;
@@ -36,6 +68,20 @@ function layoutTokens(positions) {
     });
   }
   return out;
+}
+
+/** Redibuja los 4 abanicos con 6 cuñas (SPEC: 6 casillas entre Salida y Seguro). */
+function drawCurves(c) {
+  c.save();
+  for (const cv of CURVES) {
+    c.beginPath();
+    cv.fill.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
+    c.closePath(); c.fillStyle = "#fcfcfc"; c.fill();
+    c.beginPath();
+    for (const [p, q] of cv.dividers) { c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); }
+    c.lineWidth = 3.5; c.strokeStyle = "#050505"; c.stroke();
+  }
+  c.restore();
 }
 
 function drawToken(c, x, y, r, col, label, opts = {}) {
@@ -67,13 +113,27 @@ function shade(hex) {
 function myDests(idx) {
   if (!S.isMyTurn() || S.pendingCrown) return [];
   const pos = (S.positions[S.myColor] || [])[idx];
-  return legalDestsFor(S.myColor, pos, S.remaining, S.lastDice);
+  return legalDestsFor(S.myColor, pos, S.remaining);
+}
+
+/** Ruta sugerida por el recomendador: flecha punteada ficha → destino. */
+function drawRecommended(c, toks) {
+  const rec = App.lastRec;
+  if (!rec || drag || !S.isMyTurn()) return;
+  const tk = toks.find(t => t.col === S.myColor && t.idx === rec.token_index);
+  if (!tk) return;
+  const [x, y] = cellOf(S.myColor, rec.destination, 0);
+  c.save();
+  c.lineWidth = 4; c.strokeStyle = "#a78bfa"; c.setLineDash([10, 8]);
+  c.beginPath(); c.moveTo(tk.x, tk.y); c.lineTo(x, y); c.stroke();
+  c.setLineDash([]); c.beginPath(); c.arc(x, y, 15, 0, Math.PI * 2); c.stroke();
+  c.restore();
 }
 
 function drawBoard() {
   const c = ctx2d;
   c.clearRect(0, 0, BOARD_W, BOARD_H);
-  if (boardImg.complete) c.drawImage(boardImg, 0, 0, BOARD_W, BOARD_H);
+  if (boardImg.complete) { c.drawImage(boardImg, 0, 0, BOARD_W, BOARD_H); drawCurves(c); }
   const toks = layoutTokens(S.positions);
   const t = performance.now() / 400;
 
@@ -81,14 +141,15 @@ function drawBoard() {
   const focus = drag ? drag.idx : hoverTok;
   if (focus !== null && focus !== undefined) {
     for (const {dest, dv} of myDests(focus)) {
-      const [x, y] = cellOf(S.myColor, dest, 0);
-      c.beginPath(); c.arc(x, y, 26 + 3 * Math.sin(t * 2), 0, Math.PI * 2);
+      const [x, y, o] = cellOf(S.myColor, dest, 0);
+      c.beginPath(); c.arc(x, y, (o === "c" ? 18 : 26) + 3 * Math.sin(t * 2), 0, Math.PI * 2);
       c.fillStyle = "rgba(34,197,94,.28)"; c.fill();
       c.lineWidth = 4; c.strokeStyle = "#16a34a"; c.stroke();
       c.fillStyle = "#064e3b"; c.font = "800 18px Inter, Arial"; c.textAlign = "center";
       c.textBaseline = "middle"; c.fillText(dv, x, y);
     }
   }
+  drawRecommended(c, toks);
   for (const tk of toks) {
     if (drag && tk.col === S.myColor && tk.idx === drag.idx) continue;
     let ring = null, dash = null;

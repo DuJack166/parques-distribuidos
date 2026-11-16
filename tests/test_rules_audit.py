@@ -70,7 +70,8 @@ class TestSafeSquares:
 class TestPairsAndCrown:
     def test_pair_keeps_turn(self, duo):  # noqa: F811
         srv, a, b = duo
-        srv.engine.force_position("red", 0, 10)
+        for i, pos in enumerate([10, GOAL, GOAL, GOAL]):  # sin fichas en cárcel
+            srv.engine.force_position("red", i, pos)
         with patch.object(srv, "_roll_dice", return_value=(2, 2)):
             send(srv, a, "ROLL_DICE")
         dr = msgs(a, "DICE_RESULT")[-1]["payload"]
@@ -83,8 +84,8 @@ class TestPairsAndCrown:
 
     def test_three_pairs_let_player_choose_token_to_crown(self, duo):  # noqa: F811
         srv, a, b = duo
-        srv.engine.force_position("red", 0, 10)
-        srv.engine.force_position("red", 1, 30)
+        for i, pos in enumerate([10, 30, GOAL, GOAL]):
+            srv.engine.force_position("red", i, pos)
         srv.engine._pairs_count["red"] = 2
         with patch.object(srv, "_roll_dice", return_value=(5, 5)):
             send(srv, a, "ROLL_DICE")

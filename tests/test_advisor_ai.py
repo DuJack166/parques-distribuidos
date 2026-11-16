@@ -32,18 +32,28 @@ def engine():
 
 class TestCrownPriority:
 
-    def test_crown_over_capture(self, engine):
-        """Coronar ficha tiene mayor prioridad que capturar."""
-        # Ficha roja en pasillo, a 2 casillas de la meta (offset 6)
-        engine.force_position("red", 0, 206)  # hallway red base=200
-        # Ficha verde en casilla normal donde rojo podría capturar
+    def test_crown_when_it_wins_the_game(self, engine):
+        """Coronar la última ficha (ganar) domina a cualquier captura."""
+        for i in range(3):
+            engine.force_position("red", i, GOAL)
+        engine.force_position("red", 3, 206)   # a 2 casillas de la Meta
         engine.force_position("green", 0, 5)
-        engine.force_position("red", 1, 3)
 
         rec = best_move(engine, "red", (1, 1))
         assert rec is not None
-        # La recomendación debería ser coronar (llegar a meta)
-        assert rec["destination"] == GOAL
+        assert rec["plan"][-1]["destination"] == GOAL
+        assert rec["category"] == "crown"
+
+    def test_engine_weighs_capture_against_crown(self, engine):
+        """Con coronar y capturar disponibles decide el valor esperado:
+        la captura quita más al rival de lo que suma coronar ya."""
+        engine.force_position("red", 0, 206)
+        engine.force_position("red", 1, 3)
+        engine.force_position("green", 0, 5)   # verde lleva 22 casillas
+
+        rec = best_move(engine, "red", (1, 1))
+        assert rec["category"] in ("capture", "crown")
+        assert rec["metrics"]["captured"] == ["green"]
 
     def test_crown_reason_in_spanish(self, engine):
         """La justificación de coronación es en español."""
@@ -103,13 +113,12 @@ class TestSafePriority:
 
 class TestJailExit:
 
-    def test_jail_exit_with_pairs(self, engine):
-        """Con pares y fichas en cárcel, recomienda salir."""
-        # Todas en cárcel
+    def test_jail_exit_is_not_a_drag_move(self, engine):
+        """La salida con pares es automática y obligatoria (servidor):
+        el recomendador no la ofrece como jugada de arrastre."""
+        engine.force_position("red", 0, 10)
         moves = evaluate_moves(engine, "red", (3, 3))
-        jail_moves = [m for m in moves if m.origin == JAIL]
-        assert len(jail_moves) >= 1
-        assert jail_moves[0].destination == 0  # Salida roja
+        assert moves and all(m.origin != JAIL for m in moves)
 
     def test_no_jail_exit_without_pairs(self, engine):
         """Sin pares, no sugiere salir de cárcel."""

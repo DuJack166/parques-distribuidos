@@ -94,19 +94,36 @@ class TestJailAttemptsLeft:
 # ═══════════════════════════════════════════════════════════════════
 
 class TestJailExitReleasesAll:
-    """Pares liberan TODAS las fichas de la carcel, no solo una."""
+    """Primera salida: cualquier par saca las 4.  Tras capturas: 1-1 y
+    6-6 sacan todas; 2-2 a 5-5 sacan máximo 2."""
 
-    def test_pair_releases_all_four_from_jail(self, engine):
-        """Con 4 fichas en carcel y un par, salen las 4."""
-        result = engine.attempt_jail_exit("red", (3, 3))
+    @pytest.mark.parametrize("pair", [(n, n) for n in range(1, 7)])
+    def test_first_exit_any_pair_releases_all_four(self, engine, pair):
+        result = engine.attempt_jail_exit("red", pair)
         assert result["released"] is True
         assert result["released_count"] == 4
-        positions = engine.get_positions("red")
-        assert all(p == EXITS["red"] for p in positions)
+        assert all(p == EXITS["red"] for p in engine.get_positions("red"))
+        assert engine.first_exit_done("red")
+
+    @pytest.mark.parametrize("pair", [(2, 2), (3, 3), (4, 4), (5, 5)])
+    def test_after_captures_middle_pairs_release_only_two(self, engine, pair):
+        engine.attempt_jail_exit("red", (1, 1))           # primera salida
+        for i in range(4):
+            engine.force_position("red", i, JAIL)         # las 4 capturadas
+        result = engine.attempt_jail_exit("red", pair)
+        assert result["released_count"] == 2
+        assert engine.get_positions("red") == [EXITS["red"]] * 2 + [JAIL] * 2
+
+    @pytest.mark.parametrize("pair", [(1, 1), (6, 6)])
+    def test_after_captures_one_or_six_release_all(self, engine, pair):
+        engine.attempt_jail_exit("red", (3, 3))           # primera salida
+        for i in range(4):
+            engine.force_position("red", i, JAIL)
+        assert engine.attempt_jail_exit("red", pair)["released_count"] == 4
 
     def test_pair_releases_remaining_jailed(self, engine):
         """Si 1 ficha ya salio, el par saca las 3 restantes."""
-        engine.attempt_jail_exit("red", (2, 2))  # saca las 4
+        engine.attempt_jail_exit("red", (1, 1))  # saca las 4
         # Mover una ficha fuera de la salida
         engine.force_position("red", 0, 10)
         # Devolver 2 fichas a la carcel
@@ -176,10 +193,10 @@ class TestNoLegalMoves:
         moves = evaluate_moves(engine, "red", (3, 5))
         assert moves == []
 
-    def test_all_in_jail_with_pair_has_move(self, engine):
+    def test_all_in_jail_with_pair_no_drag_moves(self, engine):
+        """Con pares la salida es automática: no hay jugada de arrastre."""
         from server.advisor_ai import evaluate_moves
-        moves = evaluate_moves(engine, "red", (3, 3))
-        assert len(moves) >= 1
+        assert evaluate_moves(engine, "red", (3, 3)) == []
 
     def test_token_on_board_has_moves(self, engine):
         engine.attempt_jail_exit("red", (1, 1))
@@ -493,7 +510,7 @@ class TestStackedTokenMovement:
 
     def test_move_any_stacked_token(self, engine):
         """Todas las fichas en salida pueden moverse individualmente."""
-        engine.attempt_jail_exit("red", (3, 3))  # 4 fichas -> casilla 0
+        engine.attempt_jail_exit("red", (6, 6))  # 4 fichas -> casilla 0
         result = engine.move_token("red", 2, 0, 5, 5)
         assert result["valid"] is True
         assert engine.get_positions("red")[2] == 5
@@ -506,7 +523,7 @@ class TestStackedTokenMovement:
 
     def test_move_highest_idx_stacked(self, engine):
         """Ficha con mayor indice en stack se mueve correctamente."""
-        engine.attempt_jail_exit("red", (2, 2))
+        engine.attempt_jail_exit("red", (1, 1))
         result = engine.move_token("red", 3, 0, 6, 6)
         assert result["valid"] is True
         assert engine.get_positions("red")[3] == 6

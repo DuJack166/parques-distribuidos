@@ -33,7 +33,7 @@ class GameSetupMixin:
 
     def _on_game_start(self, session: dict) -> None:
         with self._state_lock:
-            if self.game_started:
+            if self.game_started or session.get("bot"):
                 self._send(session, make_msg("ERROR", {
                     "reason": "La partida ya inició"}))
                 return
@@ -46,9 +46,12 @@ class GameSetupMixin:
             self.game_started, self.phase = True, "SYNC"
             # Participantes fijados al iniciar: quien abandone también
             # queda registrado en el historial (cuenta como derrota).
-            self._match_players = self.turns.get_players()
+            self._match_players = [
+                {"username": pl["username"], "color": pl["color"],
+                 "is_bot": bool(pl["bot"])} for pl in self._players()]
+            self.llm.new_game()
         self._bcast(make_msg("GAME_STARTED", {
-            "players": self.turns.get_players()}))
+            "players": self._players(), "ai": self.llm.status()}))
         self._bcast_lobby()  # las pestañas sin registrar ven «sala bloqueada»
         threading.Thread(target=self._startup_seq, daemon=True,
                          name="startup").start()
@@ -148,7 +151,8 @@ class GameSetupMixin:
             log.info("Fin de partida: ganador=%s (%s)", winner, reason)
             self._bcast_all(make_msg("GAME_OVER", {
                 "winner": winner, "color": color, "reason": reason,
-                "positions": self.engine.get_all_positions()}))
+                "positions": self.engine.get_all_positions(),
+                "bot_lines": self.bots.final_lines(winner)}))
             self._reset_game()
 
     def _reset_game(self) -> None:
@@ -160,10 +164,12 @@ class GameSetupMixin:
         self.pending_crown.clear()
         self.game_started = self.playing = False
         self.phase, self._initial, self._match_players = "LOBBY", {}, []
+        self._invalidate_recommendation()
         with self._lock:
             for s in self.clients.values():
                 s["username"] = s["color"] = None
             self.clients.clear()
+        self.bots.clear()   # los Bots cierran su socket al terminar
         self._bcast_lobby()
 
     # ── Estadísticas (permitidas sin registro: solo lectura) ────────

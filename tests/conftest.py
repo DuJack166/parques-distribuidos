@@ -6,3 +6,11 @@ import os
 os.environ["STATS_DB_PATH"] = ":memory:"
 os.environ.pop("DATABASE_URL", None)
 os.environ["PIN_HASH_ITERATIONS"] = "1000"
+# IA: sin proveedores reales, recomendación calculada en línea y sin pausas
+for _var in ("GEMINI_API_KEY", "OPENAI_API_KEY", "AI_MODEL"):
+    os.environ.pop(_var, None)
+os.environ["AI_PROVIDER"] = "none"
+os.environ["AI_INLINE"] = "1"
+os.environ["AI_SEARCH_MS"] = "150"
+os.environ["BOT_DELAY_MS"] = "0"
+os.environ["BOT_CHAT_COOLDOWN_S"] = "0"

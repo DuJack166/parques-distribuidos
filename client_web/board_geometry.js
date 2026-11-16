@@ -22,40 +22,87 @@ const ROW_BOT = [1149.5, 1097.5, 1047.5, 999, 949.5];
 const COL_LEFT = [28, 77.5, 126.5, 176, 230];     // brazo izquierdo, de afuera hacia adentro
 const COL_RIGHT = [1228, 1179, 1130.5, 1081, 1026];
 
-// Curvas: anillos elípticos (centro, semiejes de la línea media).
-// La imagen dibuja 5 cuñas por curva pero el SPEC exige 6 casillas
-// entre Salida y Seguro: se reparten 6 posiciones a lo largo del arco.
-function curve(cx, cy, sx, sy, ry, reverse) {
-  const pts = [];
-  for (let i = 0; i < 6; i++) {
-    const t = (i + 0.5) * Math.PI / 12;  // 7.5°, 22.5°, … 82.5°
-    pts.push([cx + sx * 188.5 * Math.cos(t), cy + sy * ry * Math.sin(t)]);
-  }
-  return reverse ? pts.reverse() : pts;
+// ── Curvas (abanicos entre Salida y Seguro) ──────────────────────────
+// Cada abanico es la franja blanca entre dos circunferencias no concéntricas
+// (borde blanco interior y exterior, ajustadas por mínimos cuadrados sobre los
+// píxeles de board_bg.png; error < 1 px) y los dos bordes rectos negros
+// (by = línea horizontal, bx = línea vertical).  La imagen trae 5 cuñas, pero
+// el SPEC exige 6 casillas entre Salida y Seguro: render.js redibuja cada
+// abanico con 6 cuñas iguales y cada ficha va al centro de la suya.
+const CURVE_DEFS = [
+  // first: 1.ª casilla; rev: numeración desde el borde vertical; s = signos
+  {first: 1,  rev: false, sx: 1,  sy: 1,  bx: 260, by: 247,
+   inner: [259.8, 236.7, 106.6], outer: [278.8, 240.0, 250.3]},
+  {first: 18, rev: true,  sx: 1,  sy: -1, bx: 260, by: 924,
+   inner: [260.3, 932.9, 105.8], outer: [279.5, 924.9, 249.1]},
+  {first: 35, rev: false, sx: -1, sy: -1, bx: 996, by: 924,
+   inner: [995.6, 933.1, 105.9], outer: [979.0, 929.7, 252.8]},
+  {first: 52, rev: true,  sx: -1, sy: 1,  bx: 996, by: 247,
+   inner: [996.2, 237.1, 106.2], outer: [977.5, 239.5, 250.9]},
+];
+const CURVE_CELLS = 6;
+
+/** Punto del arco [cx, cy, r] en el ángulo local phi (0 = borde by). */
+function arcPt(arc, d, phi) {
+  return [arc[0] + d.sx * arc[2] * Math.cos(phi), arc[1] + d.sy * arc[2] * Math.sin(phi)];
 }
+/** Ángulos [inicio, fin] del arco entre los bordes rectos (inset px hacia adentro). */
+function arcSpan(arc, d, inset = 0) {
+  const s0 = d.sy * (d.by + d.sy * inset - arc[1]) / arc[2];
+  const c1 = d.sx * (d.bx + d.sx * inset - arc[0]) / arc[2];
+  return [Math.asin(s0), Math.acos(c1)];
+}
+const lerp = (p, q, t) => [p[0] + (q[0] - p[0]) * t, p[1] + (q[1] - p[1]) * t];
+
+/** Geometría de un abanico: casillas (centro, eje radial, bordes) y dibujo. */
+function buildCurve(d) {
+  const [i0, i1] = arcSpan(d.inner, d), [o0, o1] = arcSpan(d.outer, d);
+  const ang = (a0, a1, t) => a0 + (a1 - a0) * t / CURVE_CELLS;
+  // Línea k (0..6): del arco interior al exterior; 0 y 6 son los bordes rectos
+  const edge = k => [arcPt(d.inner, d, ang(i0, i1, k)), arcPt(d.outer, d, ang(o0, o1, k))];
+  const cells = [];
+  for (let k = 0; k < CURVE_CELLS; k++) {
+    // Ángulo medio entre las dos líneas y radio medio entre los dos arcos
+    const pi = arcPt(d.inner, d, ang(i0, i1, k + 0.5));
+    const po = arcPt(d.outer, d, ang(o0, o1, k + 0.5));
+    const [x, y] = lerp(pi, po, 0.5);
+    cells.push([x, y, "c", {pi, po, edges: [edge(k), edge(k + 1)]}]);
+  }
+  // Relleno blanco (sin tocar los bordes negros) y las 5 divisiones internas
+  const [fi0, fi1] = arcSpan(d.inner, d, 6), [fo0, fo1] = arcSpan(d.outer, d, 6);
+  const fill = [];
+  for (let t = 0; t <= 40; t++) fill.push(arcPt([...d.inner.slice(0, 2), d.inner[2] - 0.5], d, fi0 + (fi1 - fi0) * t / 40));
+  for (let t = 40; t >= 0; t--) fill.push(arcPt([...d.outer.slice(0, 2), d.outer[2] + 1], d, fo0 + (fo1 - fo0) * t / 40));
+  const dividers = [];
+  for (let k = 1; k < CURVE_CELLS; k++) {
+    const [p, q] = edge(k);
+    dividers.push([lerp(q, p, 1 + 3 / Math.hypot(q[0] - p[0], q[1] - p[1])),
+                   lerp(p, q, 1 + 3 / Math.hypot(q[0] - p[0], q[1] - p[1]))]);
+  }
+  return {cells: d.rev ? cells.reverse() : cells, fill, dividers};
+}
+const CURVES = CURVE_DEFS.map(d => ({...buildCurve(d), first: d.first}));
 
 // ── 68 casillas perimetrales [x, y, orientación] ────────────────────
-// 'h' = celda ancha (fichas apiladas en fila), 'v' = celda alta, 'c' = curva
+// 'h' = celda ancha (fichas apiladas en fila), 'v' = celda alta,
+// 'c' = cuña de curva (4.º elemento: eje radial y bordes, ver buildCurve)
 function buildTrack() {
   const T = new Array(68);
   const put = (i, x, y, o) => { T[i] = [x, y, o]; };
   // Rojo: 64-67 bajando por el carril izq. del brazo superior, 0 = SALIDA
   [64, 65, 66, 67, 0].forEach((p, k) => put(p, XL, ROW_TOP[k], "h"));
-  curve(259, 247, 1, 1, 171, false).forEach(([x, y], k) => put(1 + k, x, y, "c"));
   [7, 8, 9, 10, 11].forEach((p, k) => put(p, COL_LEFT[4 - k], YT, "v"));
   put(12, 27.5, YM, "v");                                   // seguro amarillo
   [13, 14, 15, 16, 17].forEach((p, k) => put(p, COL_LEFT[k], YB, "v"));
-  curve(259, 924, 1, -1, 173.5, true).forEach(([x, y], k) => put(18 + k, x, y, "c"));
   [24, 25, 26, 27, 28].forEach((p, k) => put(p, XL, ROW_BOT[4 - k], "h"));
   put(29, XM, 1149.5, "h");                                 // seguro azul
   [30, 31, 32, 33, 34].forEach((p, k) => put(p, XR, ROW_BOT[k], "h"));
-  curve(996, 924, -1, -1, 173.5, false).forEach(([x, y], k) => put(35 + k, x, y, "c"));
   [41, 42, 43, 44, 45].forEach((p, k) => put(p, COL_RIGHT[4 - k], YB, "v"));
   put(46, 1228, YM, "v");                                   // seguro verde
   [47, 48, 49, 50, 51].forEach((p, k) => put(p, COL_RIGHT[k], YT, "v"));
-  curve(996, 247, -1, 1, 171, true).forEach(([x, y], k) => put(52 + k, x, y, "c"));
   [58, 59, 60, 61, 62].forEach((p, k) => put(p, XR, ROW_TOP[4 - k], "h"));
   put(63, XM, 27, "h");                                     // seguro rojo
+  for (const cv of CURVES) cv.cells.forEach((cell, k) => { T[cv.first + k] = cell; });
   return T;
 }
 const TRACK = buildTrack();
@@ -102,15 +149,11 @@ function computeDest(color, origin, dv) {
 }
 
 /** Jugadas posibles {dest, dv} para una ficha con los dados pendientes. */
-function legalDestsFor(color, pos, remaining, rolledDice) {
+function legalDestsFor(color, pos, remaining) {
   const out = [];
   if (!remaining || !remaining.length) return out;
-  if (pos === JAIL) {
-    const d = rolledDice || [];
-    if (remaining.length === 2 && d[0] === d[1])
-      out.push({dest: EXITS[color], dv: d[0] + d[1]});
-    return out;
-  }
+  // Las fichas salen de la cárcel automáticamente al sacar pares (servidor)
+  if (pos === JAIL || pos === GOAL) return out;
   const values = [...new Set(remaining)];
   if (remaining.length === 2) values.push(remaining[0] + remaining[1]);
   for (const dv of values) {

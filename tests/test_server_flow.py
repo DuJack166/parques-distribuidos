@@ -130,20 +130,17 @@ class TestTurnSecurity:
 
 
 class TestRules:
-    def test_jail_exit_with_mixed_tokens(self, duo):
+    def test_jail_exit_with_mixed_tokens_is_automatic(self, duo):
         srv, a, _ = duo
         srv.engine.force_position("red", 0, 10)
         with patch.object(srv, "_roll_dice", return_value=(3, 3)):
             send(srv, a, "ROLL_DICE")
-        rec = msgs(a, "DICE_RESULT")[-1]["payload"]["recommendation"]
-        assert rec["destination"] is not None
-        send(srv, a, "DRAG_MOVE", {"token_index": 1, "origin": JAIL,
-                                   "destination": 0, "dice_value": 6})
-        ok = msgs(a, "MOVE_OK")[-1]["payload"]
-        assert srv.engine.get_positions("red")[1] == 0
-        assert ok["extra_roll"] is True and srv.turns.current_turn_color() == "red"
+        res = msgs(a, "DICE_RESULT")[-1]["payload"]
+        assert res["jail_consumed"] and res["jail_result"]["released_count"] == 2
+        assert srv.engine.get_positions("red") == [10, 0, 0, JAIL]
+        assert res["extra_roll"] and srv.turns.current_turn_color() == "red"
 
-    def test_jail_exit_needs_unused_pair(self, duo):
+    def test_drag_out_of_jail_is_rejected(self, duo):
         srv, a, _ = duo
         srv.engine.force_position("red", 0, 10)
         with patch.object(srv, "_roll_dice", return_value=(2, 5)):
@@ -194,7 +191,9 @@ class TestRules:
         with patch.object(srv, "_roll_dice", return_value=(5, 5)):
             send(srv, a, "ROLL_DICE")
         res = msgs(a, "DICE_RESULT")[-1]["payload"]
-        assert res["crown_reward"] is True and res["crownable"] == [0]
+        # 5-5 saca primero 2 fichas de la cárcel (obligatorio) y luego corona
+        assert res["crown_reward"] is True and res["crownable"] == [0, 1, 2]
+        assert res["jail_result"]["released_count"] == 2
         send(srv, a, "ROLL_DICE")  # no puede relanzar con corona pendiente
         assert "coronar" in msgs(a, "ERROR")[-1]["payload"]["reason"]
         send(srv, a, "CROWN_SELECT", {"token_index": 0})

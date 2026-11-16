@@ -18,11 +18,15 @@ import threading
 
 from server.auth import LoginThrottle
 from server.board_engine import BoardEngine
+from server.bots.bot_manager import BotManager
+from server.chat import ChatMixin
+from server.disconnect import DisconnectMixin
 from server.game_flow import GameFlowMixin
 from server.game_setup import GameSetupMixin
-from server.initial_roll import PHASE_INITIAL, InitialRollMixin
+from server.initial_roll import InitialRollMixin
 from server.lobby import LobbyMixin
 from server.protocol import make_msg, send
+from server.recommend_flow import RecommendMixin
 from server.stats_db import StatsDB
 from server.turn_manager import TurnManager
 
@@ -36,7 +40,8 @@ _DEFAULT_DB = os.path.join(os.path.dirname(os.path.dirname(
 
 
 class ParquesServer(LobbyMixin, InitialRollMixin, GameSetupMixin,
-                    GameFlowMixin):
+                    GameFlowMixin, DisconnectMixin, ChatMixin,
+                    RecommendMixin):
     """Servidor TCP para una partida de Parqués (2-4 jugadores)."""
 
     def __init__(self, host: str = _HOST, port: int = _PORT) -> None:
@@ -65,6 +70,9 @@ class ParquesServer(LobbyMixin, InitialRollMixin, GameSetupMixin,
         self._initial: dict = {}
         self._in_action = False
         self._defer_turn_start = False
+        self._init_chat()
+        self._init_ai()                 # recomendador + IA generativa
+        self.bots = BotManager(self)    # Bots: clientes TCP de este servidor
 
     # ── Envío ───────────────────────────────────────────────────────
 
@@ -94,7 +102,7 @@ class ParquesServer(LobbyMixin, InitialRollMixin, GameSetupMixin,
 
     def _recv_loop(self, sock: socket.socket, addr: tuple) -> None:
         session = {"sock": sock, "username": None, "color": None,
-                   "wlock": threading.Lock(), "addr": addr}
+                   "wlock": threading.Lock(), "addr": addr, "bot": None}
         with self._lock:
             self.sessions.append(session)
         buf, dec = "", codecs.getincrementaldecoder("utf-8")("replace")
@@ -163,52 +171,13 @@ class ParquesServer(LobbyMixin, InitialRollMixin, GameSetupMixin,
             "ROLL_DICE": lambda: self._turn_action(session, self._do_roll),
             "DRAG_MOVE": lambda: self._turn_action(session, self._do_move, p),
             "CROWN_SELECT": lambda: self._turn_action(session, self._do_crown, p),
+            "CHAT_SEND": lambda: self._on_chat(session, p),
+            "BOT_ADD": lambda: self._on_bot_add(session, p),
+            "BOT_REMOVE": lambda: self._on_bot_remove(session, p),
         }
         handler = handlers.get(t)
         if handler:
             handler()
-
-    # ── Desconexión ─────────────────────────────────────────────────
-
-    def _on_disconnect(self, session: dict) -> None:
-        with self._lock:
-            if session in self.sessions:
-                self.sessions.remove(session)
-            user = session["username"]
-            if not user or self.clients.get(user) is not session:
-                return
-            del self.clients[user]
-        with self._state_lock:
-            color = session["color"]
-            in_turns = self.playing or self.phase == PHASE_INITIAL
-            was_turn = in_turns and self.turns.player_count() > 0 \
-                and self.turns.current_turn_color() == color
-            self.turns.remove_player(user)
-            self.engine.remove_player(color)
-            for d in (self.remaining_dice, self._pending_dice,
-                      self.pending_crown, self._sync_responses):
-                d.pop(color, None)
-                d.pop(user, None)
-            session["username"] = session["color"] = None
-            if not self.game_started:
-                self._bcast_lobby()
-                return
-            self._bcast(make_msg("PLAYER_LEFT", {"username": user,
-                                                 "color": color}))
-            remaining = self.turns.get_players()
-            if len(remaining) < 2:
-                winner = remaining[0]["username"] if remaining else None
-                self._finish_game(winner, reason="abandono")
-                return
-            if self.phase == PHASE_INITIAL:
-                self._initial_on_leave(color, was_turn)
-                return
-            self._bcast(make_msg("BOARD_STATE", {
-                "positions": self.engine.get_all_positions()}))
-            if was_turn:
-                nc = self.turns.current_turn_color()
-                self.engine.reset_turn_state(nc)
-                self._bcast_turn_start()
 
     def serve(self) -> None:
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:

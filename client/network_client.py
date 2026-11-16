@@ -66,8 +66,7 @@ class NetworkClient:
         self._sock.connect((host, port))
         self.connected = True
         self._stop.clear()
-        listener = threading.Thread(target=self._listen_loop, daemon=True)
-        listener.start()
+        threading.Thread(target=self._listen_loop, daemon=True).start()
         log.info("Conectado a %s:%d", host, port)
 
     def disconnect(self) -> None:
@@ -96,12 +95,8 @@ class NetworkClient:
             self.connected = False
 
     def _make_msg(self, mtype: str, payload: dict | None = None) -> dict:
-        return {
-            "type": mtype,
-            "sender": self.username,
-            "timestamp": time.time(),
-            "payload": payload or {},
-        }
+        return {"type": mtype, "sender": self.username,
+                "timestamp": time.time(), "payload": payload or {}}
 
     # ── Métodos públicos para la UI ─────────────────────────────────
 
@@ -220,6 +215,8 @@ class NetworkClient:
                 color = payload.get("color", "")
                 self.positions[color] = payload["positions"]
 
+        elif mtype == "RECOMMENDATION":   # privada, del motor estratégico
+            self.recommendation = payload
         elif mtype == "BOARD_STATE":
             # Bug-2: recibir posiciones de TODOS los jugadores al inicio
             pos = payload.get("positions", {})

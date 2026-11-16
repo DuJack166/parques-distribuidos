@@ -32,7 +32,8 @@ _SQLITE_SCHEMA = (
         played_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""",
     """CREATE TABLE IF NOT EXISTS match_players (
         match_id INTEGER NOT NULL, username TEXT NOT NULL,
-        color TEXT NOT NULL, PRIMARY KEY (match_id, username))""",
+        color TEXT NOT NULL, is_bot INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (match_id, username))""",
     """CREATE TABLE IF NOT EXISTS user_tokens (
         token_hash TEXT PRIMARY KEY, username TEXT NOT NULL,
         created TIMESTAMP DEFAULT CURRENT_TIMESTAMP)""",
@@ -50,7 +51,10 @@ _PG_SCHEMA = (
         played_at TIMESTAMP DEFAULT {_PG_NOW})""",
     """CREATE TABLE IF NOT EXISTS match_players (
         match_id INTEGER NOT NULL, username TEXT NOT NULL,
-        color TEXT NOT NULL, PRIMARY KEY (match_id, username))""",
+        color TEXT NOT NULL, is_bot INTEGER NOT NULL DEFAULT 0,
+        PRIMARY KEY (match_id, username))""",
+    "ALTER TABLE match_players ADD COLUMN IF NOT EXISTS "
+    "is_bot INTEGER NOT NULL DEFAULT 0",
     f"""CREATE TABLE IF NOT EXISTS user_tokens (
         token_hash TEXT PRIMARY KEY, username TEXT NOT NULL,
         created TIMESTAMP DEFAULT {_PG_NOW})""",
@@ -103,6 +107,10 @@ class Database:
         cols = {r["name"] for r in self.query("PRAGMA table_info(users)")}
         if "pin_hash" not in cols:  # migración de bases anteriores
             self.execute("ALTER TABLE users ADD COLUMN pin_hash TEXT")
+        cols = {r["name"] for r in self.query("PRAGMA table_info(match_players)")}
+        if "is_bot" not in cols:    # partidas con Bots
+            self.execute("ALTER TABLE match_players ADD COLUMN "
+                         "is_bot INTEGER NOT NULL DEFAULT 0")
 
     def _disconnect_errors(self) -> tuple[type[BaseException], ...]:
         if self.dialect != "postgres":

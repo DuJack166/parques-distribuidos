@@ -54,6 +54,17 @@
       <div id="sala-step" hidden>
         <div class="sala-header"><span class="badge" id="sala-count">0/4</span> Sala de espera</div>
         <ul id="player-list" class="plist"></ul>
+        <div id="bot-box" class="bot-box">
+          <div class="card-label">Añadir Bot <span id="bot-count" class="muted"></span></div>
+          <div class="bot-row">
+            <select id="bot-color" aria-label="Color del Bot"></select>
+            <select id="bot-level" aria-label="Dificultad del Bot">
+              <option value="normal">Normal · oportunista</option>
+              <option value="hard">Difícil · estratega</option>
+            </select>
+            <button id="btn-bot-add" class="accent-btn" type="button">🤖 Añadir</button>
+          </div>
+        </div>
         <p id="sala-hint" class="muted small"></p>
         <button id="btn-start" class="primary" disabled>Iniciar partida</button>
       </div>
@@ -96,9 +107,22 @@
       <div class="card ia" id="card-ia" hidden>
         <div class="card-label">Recomendación IA <span id="rec-label" class="rec-label"></span></div>
         <p id="rec-text"></p>
-        <div id="rec-risk" class="small"></div>
+        <div id="rec-source" class="small muted"></div>
+        <ol id="rec-plan" class="rec-plan"></ol>
+        <div id="rec-chips" class="rec-chips"></div>
+        <ul id="rec-benefits" class="rec-benefits"></ul>
+        <details id="rec-alt"><summary>Comparar con otras jugadas</summary><div id="rec-options"></div></details>
         <div class="ia-row"><span id="rec-move" class="small muted"></span>
           <button id="btn-ia" class="accent-btn">Aplicar jugada</button></div>
+      </div>
+
+      <div class="card" id="card-chat">
+        <div class="card-label">Chat de la partida <span id="chat-ai" class="muted"></span></div>
+        <ul id="chat-log" aria-live="polite"></ul>
+        <form id="chat-form" class="chat-form" autocomplete="off">
+          <input id="chat-input" maxlength="200" placeholder="Escríbele a los jugadores o a un Bot…" aria-label="Mensaje de chat">
+          <button class="accent-btn" type="submit">Enviar</button>
+        </form>
       </div>
 
       <div class="card" id="card-clock">
@@ -141,6 +165,7 @@
       <div class="lobby-icon">🏆</div>
       <h3 id="over-title"></h3>
       <p id="over-text" class="muted"></p>
+      <ul id="over-lines" class="over-lines"></ul>
       <button class="primary" data-close="over-modal">Volver al lobby</button>
     </div>
   </div>
@@ -153,5 +178,8 @@
   <script src="/static/stats.js"></script>
   <script src="/static/account.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/recommend.js"></script>
+  <script src="/static/chat.js"></script>
+  <script src="/static/lobby_bots.js"></script>
 </body>
 </html>

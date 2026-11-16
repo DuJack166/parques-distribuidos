@@ -10,5 +10,11 @@
 ## 2. Metodología de Trabajo (ODD = SDD + IDD + TDD)
 1. Antes de modificar cualquier archivo en `server/` o `client/`, lee `docs/SPEC.md` y `docs/PROTOCOL.md`.
 2. Ningún módulo se considera terminado hasta que sus pruebas unitarias en `tests/` pasen en verde ejecutando `pytest`.
-3. No implementes bots autónomos ni funciones no solicitadas. Mantén los archivos por debajo de 250 líneas para preservar la modularidad.
+3. No implementes funciones no solicitadas. Mantén los archivos por debajo de 250 líneas para preservar la modularidad.
 4. Añade un comentario de cabecera en cada archivo generado indicando su trazabilidad con IA para cumplir con el requisito de referenciación académica.
+
+## 3. Bots e Inteligencia Artificial (Nota 2)
+- **Bots solo a petición del jugador:** se añaden en la pre-sala (1 a 3, dificultad Normal o Difícil). Cada Bot es un **cliente TCP real** (`server/bots/bot_client.py`, un hilo y un `socket` propios) que usa el mismo protocolo, semáforo y validación del servidor que un humano. Un Bot nunca accede al motor ni al generador de dados del servidor.
+- **Lógica determinista separada de la IA generativa:** las decisiones (Bots y recomendador) salen de `server/ai/` (Expecti-Maxⁿ con probabilidades exactas sobre los 36 tiros). Los modelos de lenguaje (`server/llm/`) solo redactan explicaciones y chat; nunca eligen jugadas ni aportan cifras.
+- **Claves:** `GEMINI_API_KEY` / `OPENAI_API_KEY` se leen de variables de entorno en el servidor; prohibido enviarlas al cliente, registrarlas en logs o subirlas al repositorio. Toda llamada a la IA es asíncrona, con tiempo máximo y respaldo determinista.
+- **Pruebas sin red:** los tests usan proveedores simulados (`AI_PROVIDER=none` en `tests/conftest.py`).

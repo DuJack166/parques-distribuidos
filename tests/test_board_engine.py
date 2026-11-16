@@ -321,14 +321,15 @@ class TestConsecutivePairs:
 
 class TestEngineAdditions:
 
-    def test_exit_jail_token_moves_one_to_exit(self, engine):
+    def test_release_from_jail_mixed_tokens(self, engine):
         engine.force_position("red", 0, 10)
-        assert engine.exit_jail_token("red", 2)["valid"] is True
-        assert engine.get_positions("red") == [10, JAIL, 0, JAIL]
+        assert engine.release_from_jail("red", (2, 2)) == [1, 2]
+        assert engine.get_positions("red") == [10, 0, 0, JAIL]
 
-    def test_exit_jail_token_rejects_token_on_board(self, engine):
+    def test_release_from_jail_needs_pair(self, engine):
         engine.force_position("red", 0, 10)
-        assert engine.exit_jail_token("red", 0)["valid"] is False
+        assert engine.release_from_jail("red", (2, 5)) == []
+        assert engine.jail_count("red") == 3
 
     def test_has_won_only_with_four_in_goal(self, engine):
         for i in range(3):

@@ -6,11 +6,15 @@ Cada acción (``ROLL_DICE``, ``DRAG_MOVE``, ``CROWN_SELECT``) se ejecuta
 dentro de :meth:`_turn_action`, que adquiere el ``threading.Semaphore``
 del ``TurnManager``: solo el jugador activo juega y los demás quedan
 bloqueados.  La validación la hace siempre ``BoardEngine``.
+
+``DICE_RESULT`` / ``MOVE_OK`` solo llevan avisos públicos (cárcel,
+coronación, sin jugadas); la jugada sugerida se calcula aparte y llega
+en privado al jugador en turno (``recommend_flow``).
 """
 from __future__ import annotations
 
-from server.advisor_ai import best_move
-from server.board_rules import _EXITS, JAIL
+from server.ai.state import from_engine, has_legal_move
+from server.board_rules import JAIL
 from server.initial_roll import PHASE_INITIAL
 from server.protocol import make_msg
 
@@ -69,6 +73,7 @@ class GameFlowMixin:
                       self.pending_crown):
                 d.pop(color, None)
             self.engine.reset_turn_state(color)
+            self._invalidate_recommendation()
             nxt = self.turns.advance_turn()
             self.engine.reset_turn_state(nxt)
             if self._in_action:
@@ -78,6 +83,10 @@ class GameFlowMixin:
 
     def _fail(self, session: dict, reason: str, mtype: str = "MOVE_FAIL") -> None:
         self._send(session, make_msg(mtype, {"reason": reason}))
+
+    def _can_move(self, color: str, remaining) -> bool:
+        """¿Hay alguna jugada legal con los dados pendientes?"""
+        return has_legal_move(from_engine(self.engine), color, remaining)
 
     # ── ROLL_DICE ───────────────────────────────────────────────────
 
@@ -98,23 +107,40 @@ class GameFlowMixin:
                "remaining_dice": [], "no_legal_moves": False,
                "jail_consumed": False, "turn_over": False}
 
+        # Cárcel (SPEC §3): con 0 fichas en juego hay 3 intentos; con
+        # pares y fichas encarceladas la salida es obligatoria.
+        first_exit = not self.engine.first_exit_done(color)
+        if self.engine.none_on_board(color):
+            jail = self.engine.attempt_jail_exit(color, dice)
+        elif is_pair and self.engine.jail_count(color):
+            n = len(self.engine.release_from_jail(color, dice))
+            jail = {"released": True, "released_count": n, "turn_lost": False,
+                    "attempts_left": self.engine.MAX_JAIL_ATTEMPTS}
+        else:
+            jail = None
+        out["jail_result"] = jail
+
         crownable = self.engine.crownable_tokens(color)
         if ri["crown_reward"] and crownable:
             # Premio por 3 pares seguidos: elegir ficha a coronar
             self.pending_crown[color] = True
             out.update(crown_reward=True, crownable=crownable,
+                       jail_consumed=bool(jail and jail["released"]),
                        recommendation={
                            "category": "crown", "label": "Coronar",
                            "reason": "¡Tres pares seguidos! Elige una ficha "
                                      "para coronarla: conviene la que esté "
                                      "más expuesta o más lejos de la Meta."})
-        elif self.engine.none_on_board(color):
-            jail = self.engine.attempt_jail_exit(color, dice)
-            out["jail_result"] = jail
+        elif jail is not None:
             if jail["released"]:
                 out["jail_consumed"] = True
-                msg = (f"¡Pares! {jail['released_count']} ficha(s) a la "
-                       "Salida. Lanza de nuevo para mover.")
+                pair = f"{dice[0]}-{dice[1]}"
+                why = ("primera salida: cualquier par saca las 4" if first_exit
+                       else "todas" if dice[0] in (1, 6)
+                       else f"máximo 2 con {pair}")
+                msg = (f"¡Pares {pair}! Salen obligatoriamente "
+                       f"{jail['released_count']} ficha(s) a la Salida "
+                       f"({why}). Lanza de nuevo para mover.")
             elif jail["turn_lost"]:
                 out["turn_over"] = True
                 msg = "Sin pares en 3 intentos: pierdes el turno."
@@ -123,24 +149,22 @@ class GameFlowMixin:
                        f"{jail['attempts_left']} intento(s).")
             out["recommendation"] = {"reason": msg, "category": "jail",
                                      "label": "Salir de cárcel"}
+        elif not self._can_move(color, dice):
+            out["no_legal_moves"] = True
+            out["turn_over"] = not is_pair
+            out["recommendation"] = {
+                "category": "none", "label": "Sin jugadas",
+                "reason": "Sin jugadas legales con estos dados. " + (
+                    "Lanza de nuevo (pares)." if is_pair
+                    else "Turno cedido.")}
         else:
-            rec = best_move(self.engine, color, dice)
-            if rec is None:
-                out["no_legal_moves"] = True
-                out["turn_over"] = not is_pair
-                out["recommendation"] = {
-                    "category": "none", "label": "Sin jugadas",
-                    "reason": "Sin jugadas legales con estos dados. " + (
-                        "Lanza de nuevo (pares)." if is_pair
-                        else "Turno cedido.")}
-            else:
-                self.remaining_dice[color] = [d1, d2]
-                out["remaining_dice"] = [d1, d2]
-                out["recommendation"] = rec
+            self.remaining_dice[color] = [d1, d2]
+            out["remaining_dice"] = [d1, d2]
 
         out["positions"] = self.engine.get_positions(color)
         out["all_positions"] = self.engine.get_all_positions()
         self._bcast(make_msg("DICE_RESULT", out))
+        self._schedule_recommendation(session, color)  # privada, al jugador
         if out["turn_over"]:
             self._advance()
 
@@ -158,18 +182,15 @@ class GameFlowMixin:
         both = len(remaining) == 2
 
         if origin == JAIL:
-            # Sacar una ficha de la cárcel consume el par completo
-            if not (both and dice[0] == dice[1] and dv == dice[0] + dice[1]
-                    and dest == _EXITS[color]):
-                return self._fail(session, "Para salir de la cárcel necesitas "
-                                  "pares sin usar")
-            res = self.engine.exit_jail_token(color, idx)
-            used_all = True
-        else:
-            used_all = both and dv == remaining[0] + remaining[1]
-            if not used_all and dv not in remaining:
-                return self._fail(session, "Valor de dado no disponible")
-            res = self.engine.move_token(color, idx, origin, dest, dv)
+            # Las fichas salen de la cárcel solas al sacar pares (ROLL_DICE)
+            return self._fail(session, "Las fichas salen de la cárcel "
+                              "automáticamente al sacar pares")
+        used_all = both and dv == remaining[0] + remaining[1]
+        if not used_all and dv not in remaining:
+            return self._fail(session, "Valor de dado no disponible")
+        # Cada dado puede usarse por separado, incluso sobre la ficha que
+        # acaba de capturar con el dado anterior (SPEC §3).
+        res = self.engine.move_token(color, idx, origin, dest, dv)
         if not res["valid"]:
             return self._fail(session, "Movimiento inválido")
 
@@ -178,10 +199,9 @@ class GameFlowMixin:
         else:
             remaining.remove(dv)
         discarded = None
-        if remaining and best_move(self.engine, color, dice, remaining) is None:
+        if remaining and not self._can_move(color, remaining):
             discarded = remaining.pop()  # dado sobrante sin jugada legal
         self.remaining_dice[color] = remaining
-        rec = best_move(self.engine, color, dice, remaining) if remaining else None
         won = self.engine.has_won(color)
         pair_again = not remaining and dice[0] == dice[1] and not won
         self._bcast(make_msg("MOVE_OK", {
@@ -189,8 +209,9 @@ class GameFlowMixin:
             "token_index": idx, "origin": origin, "destination": dest,
             "positions": self.engine.get_all_positions(),
             "captured": res["captured"], "remaining_dice": list(remaining),
-            "discarded_die": discarded, "recommendation": rec,
+            "discarded_die": discarded, "recommendation": None,
             "extra_roll": pair_again, "turn_over": not remaining and not pair_again}))
+        self._schedule_recommendation(session, color)
         if won:
             self._finish_game(session["username"], reason="meta")
         elif not remaining and not pair_again:
