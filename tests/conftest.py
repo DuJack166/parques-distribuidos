@@ -11,6 +11,7 @@ for _var in ("GEMINI_API_KEY", "OPENAI_API_KEY", "AI_MODEL"):
     os.environ.pop(_var, None)
 os.environ["AI_PROVIDER"] = "none"
 os.environ["AI_INLINE"] = "1"
+os.environ["TURN_TIMEOUT_S"] = "0"   # sin límite de turno salvo en test_turn_timeout.py
 os.environ["AI_SEARCH_MS"] = "150"
 os.environ["BOT_DELAY_MS"] = "0"
 os.environ["BOT_CHAT_COOLDOWN_S"] = "0"

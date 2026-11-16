@@ -10,7 +10,7 @@ const S = {
   currentTurn: "", remaining: [], lastDice: null, jailAttempts: null,
   pendingCrown: false, crownable: [], turnOver: false, rollInFlight: false,
   clockOffset: 0, clockSource: null, statsTab: "top_winners", lobby: null,
-  initialPhase: false, initialRound: 1,
+  initialPhase: false, initialRound: 1, turnDeadline: 0,
   isMyTurn() { return (this.playing || this.initialPhase) && this.currentTurn === this.myColor; },
   canRoll() {
     return this.isMyTurn() && !this.remaining.length && !this.pendingCrown &&
@@ -43,7 +43,7 @@ const App = {
   resetLocal() {
     Object.assign(S, {registered: false, playing: false, initialPhase: false, order: [], positions: {},
       currentTurn: "", remaining: [], lastDice: null, jailAttempts: null,
-      pendingCrown: false, crownable: [], turnOver: false, rollInFlight: false});
+      pendingCrown: false, crownable: [], turnOver: false, rollInFlight: false, turnDeadline: 0});
   },
 
   // ── Intenciones del jugador ─────────────────────────────────────
@@ -113,7 +113,7 @@ const App = {
     TURN_START(p) {
       if (p.phase === "initial") {  // fase TIRO_INICIAL: semáforo de uno en uno
         S.initialPhase = true; S.initialRound = p.round || 1; S.currentTurn = p.color;
-        S.rollInFlight = false; S.remaining = []; S.turnOver = false; S.jailAttempts = null;
+        S.rollInFlight = false; S.remaining = []; S.turnOver = false; S.jailAttempts = null; S.turnDeadline = 0;
         UI.recommendation(null);
         if (p.color === S.myColor) UI.toast("¡Lanza el dado inicial!", "ok");
         return;
@@ -121,6 +121,7 @@ const App = {
       S.initialPhase = false;
       S.playing = true; S.currentTurn = p.color; S.remaining = []; S.turnOver = false;
       S.rollInFlight = false; S.pendingCrown = false; S.crownable = []; S.lastDice = null;
+      S.turnDeadline = p.turn_seconds ? Date.now() + p.turn_seconds * 1000 : 0;
       S.jailAttempts = (S.positions[p.color] || []).every(v => v === JAIL || v === GOAL)
         ? p.jail_attempts_left : null;
       UI.recommendation(null); UI.crownBanner(false);
@@ -158,8 +159,15 @@ const App = {
         if (p.discarded_die) UI.toast(`El dado ${p.discarded_die} no tiene jugada legal y se descarta`, "warn");
         if (p.extra_roll) UI.toast("¡Pares! Lanza de nuevo", "ok");
       }
-      UI.dice(S.lastDice || [0, 0], p.color);
-      UI.log(`${p.username} movió la ficha ${p.token_index + 1}` + (p.captured ? " y ¡capturó! 💥" : ""), p.color);
+      UI.dice(S.lastDice || [0, 0], p.color, false);   // sin volver a girar los dados
+      UI.log(`${p.username} movió la ficha ${p.token_index + 1}` + (p.auto ? " (al azar)" : "") +
+        (p.captured ? " y ¡capturó! 💥" : ""), p.color);
+    },
+    TURN_TIMEOUT(p) {   // límite de tiempo del turno (servidor)
+      const lim = `${Math.floor(p.seconds / 60)}:${String(p.seconds % 60).padStart(2, "0")}`;
+      UI.log(`${p.username} superó ${lim} min: pierde el turno` +
+        (p.moves ? ` (${p.moves} movimiento(s) al azar)` : ""), p.color);
+      if (p.color === S.myColor) UI.toast(`Se agotó tu tiempo (${lim}): pierdes el turno`, "warn");
     },
     MOVE_FAIL(p) { UI.toast(p.reason || "Movimiento inválido", "err"); },
     CROWN_OK(p) {
@@ -211,7 +219,7 @@ document.addEventListener("DOMContentLoaded", () => {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(e.target.tagName)) return;   // p. ej. escribiendo en el chat
     if (e.code === "Space" && S.canRoll()) { e.preventDefault(); App.roll(); }
   });
-  setInterval(UI.clock, 250);
+  setInterval(() => { UI.clock(); UI.turnTimer(); }, 250);
   initBoardInput();
   UI.screen("lobby"); UI.lobbyStep("login-step");
   Account.init();

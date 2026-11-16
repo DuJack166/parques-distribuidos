@@ -33,6 +33,7 @@
   - Ese par se consume en la salida: el jugador conserva el turno y vuelve a lanzar los dados para mover. Las fichas no se arrastran desde la cárcel.
 - **Retención de turno por pares:** Durante el juego normal, sacar par otorga un lanzamiento adicional.
 - **Premio por 3 pares consecutivos:** Si un jugador saca pares 3 veces seguidas en el mismo turno, gana el derecho de coronar (sacar del juego hacia la Meta) una ficha propia a su elección.
+- **Límite de tiempo por turno:** cada turno dura máximo **1:30 min** (desde su `TURN_START`). Si se agota, el jugador pierde el turno: el servidor mueve sus fichas **al azar** con los dados que tenga pendientes (si tiene una coronación pendiente, elige la ficha al azar; si aún no había lanzado, no se mueve nada) y pasa al siguiente jugador. No aplica a la ronda de dado inicial.
 - **Movimiento por arrastre:** El cliente arrastra la ficha hasta la casilla destino; el servidor valida que `casilla_destino - casilla_origen == valor_dado`.
 - **Dados por separado:** Los dos dados pueden jugarse uno a uno (o sumados). Si con el primer dado una ficha captura a un rival, la captura se procesa de inmediato y el dado restante puede aplicarse a esa misma ficha desde la casilla de la captura, o a cualquier otra ficha válida.
 

@@ -46,9 +46,10 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `INITIAL_TIE` | `{colors, round}`. Los empatados relanzan. |
 | `TURN_ORDER` | `{order:[color…], dice_results, first}` |
 | `BOARD_STATE` | `{positions:{color:[p0..p3]}}` |
-| `TURN_START` | `{color, username, phase, jail_attempts_left}`. `phase: "initial"` (fase `TIRO_INICIAL`, añade `round`, `contenders`, `results`) o `"game"`. |
+| `TURN_START` | `{color, username, phase, jail_attempts_left, turn_seconds?}`. `phase: "initial"` (fase `TIRO_INICIAL`, añade `round`, `contenders`, `results`) o `"game"` (añade `turn_seconds`, límite del turno; 90 por defecto, `TURN_TIMEOUT_S`). |
 | `DICE_RESULT` | `{color, username, dice, is_pair, extra_roll, crown_reward, crownable, jail_result, jail_consumed, remaining_dice, no_legal_moves, turn_over, recommendation, positions, all_positions}`. `recommendation`: `{reason, category, label, token_index?, origin?, destination?, dice_value?, risk?, alternatives?, summary?}`; `category` ∈ `crown, capture, safe, jail, advance, none`. `jail_result`: `{released, released_count, turn_lost, attempts_left}` o `null`; con pares y fichas en la cárcel salen las 4 en la primera salida de la partida (cualquier par); después, todas con 1-1/6-6 o máximo 2 con 2-2…5-5, `jail_consumed: true`, `remaining_dice: []` y el jugador vuelve a lanzar. Los 3 intentos (`attempts_left`) solo aplican con 0 fichas activas. |
-| `MOVE_OK` | `{color, username, token_index, origin, destination, positions, captured, remaining_dice, discarded_die, recommendation, extra_roll, turn_over}` |
+| `MOVE_OK` | `{color, username, token_index, origin, destination, positions, captured, remaining_dice, discarded_die, recommendation, extra_roll, turn_over, auto?}`. `auto: true` ⇒ movimiento al azar por tiempo agotado. |
+| `TURN_TIMEOUT` | `{color, username, moves, seconds}`. El jugador superó el límite del turno: el servidor jugó al azar sus dados pendientes (`moves` movimientos; o eligió al azar la ficha a coronar) y cede el turno con `TURN_START`. |
 | `MOVE_FAIL` | `{reason}` |
 | `CROWN_OK` | `{success, color, username, token_index, positions}` |
 | `GAME_OVER` | `{winner, color, reason: "meta" \| "abandono", positions, bot_lines:[{username,color,text}]}`. Si no queda ningún humano la partida termina por abandono sin ganador. Luego el lobby se reabre y todos deben volver a registrarse. |

@@ -73,16 +73,22 @@ const UI = {
     att.textContent = `Intentos para sacar pares: ${S.jailAttempts}/3`;
     UI.players();
   },
-  dice(d, owner) {
+  dice(d, owner, animate = true) {
     [$("die1"), $("die2")].forEach((el, k) => {
       el.innerHTML = Array.from({length: 9}, (_, i) =>
         `<i class="${(PIPS[d[k]] || []).includes(i) ? "on" : ""}"></i>`).join("");
-      el.classList.remove("roll"); void el.offsetWidth; el.classList.add("roll");
+      if (animate) { el.classList.remove("roll"); void el.offsetWidth; el.classList.add("roll"); }
     });
     $("dice-owner").innerHTML = owner ? `${dot(owner)} ${COLOR_ES[owner]}` : "";
     $("dice-remaining").textContent = S.remaining.length && owner === S.myColor
       ? `Por mover: ${S.remaining.join(" y ")}` + (S.remaining.length === 2 ? ` (o ${S.remaining[0] + S.remaining[1]})` : "")
       : "";
+  },
+  turnTimer() {   // cuenta regresiva del turno (el servidor aplica el límite)
+    const el = $("turn-timer"), left = Math.max(0, Math.ceil((S.turnDeadline - Date.now()) / 1000));
+    el.hidden = !(S.playing && S.turnDeadline);
+    el.textContent = `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}`;
+    el.classList.toggle("urgent", left <= 15);
   },
   recommendation(rec) { Rec.render(rec); },   // tarjeta en recommend.js
   crownBanner(on) { $("crown-banner").hidden = !on; },

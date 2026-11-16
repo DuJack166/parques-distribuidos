@@ -46,17 +46,23 @@ class GameFlowMixin:
                               "los dados"}))
                 return
             fn = self._do_initial_roll
-        if not self.turns.try_acquire_turn(color):
+        if not self._run_turn(color, fn, session, color, *args):
             mine = self.turns.current_turn_color() == color
             self._send(session, make_msg("ERROR", {
                 "reason": "Acción en curso, espera" if mine
                 else "Bloqueado por semáforo: no es tu turno"}))
-            return
+
+    def _run_turn(self, color: str, fn, *args) -> bool:
+        """Ejecuta ``fn(*args)`` con el semáforo del turno de *color* (no
+        bloqueante).  ``False`` si *color* no tiene el turno o hay otra
+        acción en curso.  También lo usa el límite de tiempo (turn_timer)."""
+        if not self.turns.try_acquire_turn(color):
+            return False
         try:
             with self._state_lock:
                 self._in_action, self._defer_turn_start = True, False
                 try:
-                    fn(session, color, *args)
+                    fn(*args)
                 finally:
                     self._in_action = False
                 deferred = self._defer_turn_start
@@ -64,6 +70,7 @@ class GameFlowMixin:
             self.turns.release_turn(color)
         if deferred:  # se anuncia el nuevo turno con el semáforo libre
             self._bcast_turn_start()
+        return True
 
     def _advance(self) -> None:
         """Cede el turno al siguiente jugador."""

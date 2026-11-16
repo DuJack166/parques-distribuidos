@@ -11,7 +11,7 @@ const Chat = {
     this.seen.add(p.id);
     const li = document.createElement("li");
     li.className = p.kind === "bot" ? "bot" : p.username === S.myUser ? "me" : "";
-    li.innerHTML = `${dot(p.color)}<b>${esc(p.username)}</b><span>${esc(p.text)}</span>`;
+    li.innerHTML = `${dot(p.color)}<b>${esc(p.username)}:</b> <span>${esc(p.text)}</span>`;
     const ul = $("chat-log");
     ul.append(li);
     while (ul.children.length > 60) ul.firstChild.remove();

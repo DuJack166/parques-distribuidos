@@ -137,6 +137,9 @@ class GameSetupMixin:
                            self.engine.get_jail_attempts_left(color)}
             if initial:
                 payload.update(self.initial_info())
+            else:   # límite de tiempo del turno (turn_timer)
+                payload["turn_seconds"] = int(self.turn_timeout)
+                self._arm_turn_timer(color)
         self._bcast(make_msg("TURN_START", payload))
 
     # ── Fin de partida ──────────────────────────────────────────────
@@ -169,6 +172,7 @@ class GameSetupMixin:
         self.game_started = self.playing = False
         self.phase, self._initial, self._match_players = "LOBBY", {}, []
         self._invalidate_recommendation()
+        self._cancel_turn_timer()
         with self._lock:
             for s in self.clients.values():
                 s["username"] = s["color"] = None

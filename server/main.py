@@ -29,6 +29,7 @@ from server.protocol import make_msg, send
 from server.recommend_flow import RecommendMixin
 from server.stats_db import StatsDB
 from server.turn_manager import TurnManager
+from server.turn_timer import TurnTimerMixin
 
 logging.basicConfig(level=logging.INFO, format="[%(threadName)s] %(message)s")
 log = logging.getLogger(__name__)
@@ -41,7 +42,7 @@ _DEFAULT_DB = os.path.join(os.path.dirname(os.path.dirname(
 
 class ParquesServer(LobbyMixin, InitialRollMixin, GameSetupMixin,
                     GameFlowMixin, DisconnectMixin, ChatMixin,
-                    RecommendMixin):
+                    RecommendMixin, TurnTimerMixin):
     """Servidor TCP para una partida de Parqués (2-4 jugadores)."""
 
     def __init__(self, host: str = _HOST, port: int = _PORT) -> None:
@@ -71,6 +72,7 @@ class ParquesServer(LobbyMixin, InitialRollMixin, GameSetupMixin,
         self._in_action = False
         self._defer_turn_start = False
         self._init_chat()
+        self._init_turn_timer()         # 1:30 por turno (TURN_TIMEOUT_S)
         self._init_ai()                 # recomendador + IA generativa
         self.bots = BotManager(self)    # Bots: clientes TCP de este servidor
 
