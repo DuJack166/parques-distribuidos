@@ -74,7 +74,7 @@ def evaluate_moves(engine: BoardEngine, color: str, dice: tuple[int, int],
             cat = explain.category_of((pm,))
             risk = threat_at(engine, color, dest)
             out.append(Move(idx, origin, dest, dv, _PRIO[cat] - min(15, 5 * risk),
-                            explain.move_phrase(pm) + ".", cat, risk))
+                            explain.short_option((pm,), dice) + ".", cat, risk))
     out.sort(key=lambda m: (m.priority, progress_ratio(color, m.origin)),
              reverse=True)
     return out

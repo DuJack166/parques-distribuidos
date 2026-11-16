@@ -3,9 +3,7 @@
 """Traduce mensajes públicos (``DICE_RESULT``, ``MOVE_OK``) en eventos
 comentables: ``(tipo, contexto, descripción)``.
 
-Los tipos coinciden con las claves de ``personalities.*.lines``.  La
-descripción en texto se pasa al modelo de lenguaje como «último
-evento» cuando un jugador conversa con el Bot.
+Los tipos coinciden con las claves de ``personalities.*.lines``.
 """
 from __future__ import annotations
 
@@ -68,15 +66,3 @@ def describe_move(p: dict, before: dict, after: dict, me: str,
                     f"{who} dejó una ficha al alcance de {_name(names, me)} "
                     f"({pct} % de captura)")
     return None
-
-
-def public_context(me: str, turn_name: str, last_event: str, names: dict,
-                   positions: dict) -> dict:
-    """Resumen público de la partida para el modelo de lenguaje (chat)."""
-    return {"yo": me, "turno_de": turn_name, "ultimo_evento": last_event,
-            "jugadores": [
-                {"nombre": names.get(c, c),
-                 "en_meta": sum(1 for x in pos if x == GOAL),
-                 "en_juego": sum(1 for x in pos if x not in (JAIL, GOAL)),
-                 "en_carcel": sum(1 for x in pos if x == JAIL)}
-                for c, pos in positions.items()]}

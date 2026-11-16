@@ -1,22 +1,29 @@
 # Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-# server/ai/explain.py – Explicación técnica (determinista) de una recomendación.
-"""Texto en español construido solo con los números del motor.
+# server/ai/explain.py – Consejo en lenguaje cotidiano de una recomendación.
+"""Texto en español construido solo con datos del motor.
 
-Es la explicación de respaldo que se muestra de inmediato (y la única
-si no hay proveedor de IA generativa).  El modelo de lenguaje, cuando
-existe, redacta a partir de los mismos datos (``facts``): nunca decide
-la jugada ni aporta cifras propias.
+El tablero no muestra números de casilla, así que el consejo habla como
+un jugador de parqués: qué ficha (el número que lleva pintado), con qué
+dado y para qué (capturar, llegar al seguro, entrar al pasillo, coronar
+o avanzar).  El riesgo se resume en un nivel (ninguno/bajo/medio/alto).
+
+Es el texto que se muestra de inmediato (y el único si no hay IA
+generativa).  El modelo de lenguaje, cuando existe, solo lo reescribe a
+partir de estos mismos datos (``facts``): nunca decide la jugada.
 """
 from __future__ import annotations
 
 from server.ai.state import Move
-from server.board_rules import _ALL_SAFE, COMMON_TRACK, GOAL
+from server.board_rules import (_ALL_SAFE, _EXITS, COMMON_TRACK, GOAL,
+                                progress_ratio)
 
 COLOR_ES = {"red": "Rojo", "green": "Verde", "blue": "Azul",
             "yellow": "Amarillo"}
 CATEGORY_LABEL = {"crown": "Coronar", "capture": "Captura", "safe": "Seguro",
                   "jail": "Salir de cárcel", "advance": "Avanzar",
                   "none": "Sin jugadas"}
+# Riesgo de que capturen la ficha movida en la próxima ronda
+_RISK_LEVELS = ((0.10, "bajo"), (0.25, "medio"), (1.01, "alto"))
 
 
 def pct(p: float) -> int:
@@ -25,6 +32,17 @@ def pct(p: float) -> int:
 
 def names(colors) -> str:
     return ", ".join(COLOR_ES.get(c, c) for c in colors)
+
+
+def risk_level(p: float) -> str:
+    if p <= 0:
+        return "ninguno"
+    return next(label for top, label in _RISK_LEVELS if p < top)
+
+
+def risk_text(p: float) -> str:
+    level = risk_level(p)
+    return "Sin riesgo de captura" if level == "ninguno" else f"Riesgo {level}"
 
 
 def category_of(moves: tuple[Move, ...]) -> str:
@@ -38,78 +56,75 @@ def category_of(moves: tuple[Move, ...]) -> str:
     return "advance"
 
 
-def move_phrase(m: Move) -> str:
-    n = m.token + 1
+def _die_words(die: int, left: list[int]) -> str:
+    """«el 3» o «la suma de los dados (7)» (descuenta el dado usado)."""
+    if die in left:
+        left.remove(die)
+        return f"el {die}"
+    left.clear()
+    return f"la suma de los dados ({die})"
+
+
+def _clause(m: Move, die: str, token: str, lead: bool) -> str:
     if m.dest == GOAL:
-        return f"Coronar ficha {n}: llega a la Meta con el dado {m.die}"
+        return f"{die} con {token} para coronarla en la Meta"
     if m.captured:
-        return (f"Capturar: la ficha {n} cae en la casilla {m.dest} con el "
-                f"dado {m.die} y envía a {names(m.captured)} a la cárcel")
+        return f"{die} con {token} para capturar a {names(m.captured)}"
     if m.dest >= COMMON_TRACK:
-        return (f"Mover la ficha {n} a su pasillo de llegada (dado {m.die}): "
-                "allí ningún rival puede capturarla")
+        what = "acercarla a la Meta" if m.origin >= COMMON_TRACK else \
+            "meterla en tu pasillo, donde nadie la captura"
+        return f"{die} con {token} para {what}"
+    if m.dest in _EXITS.values():
+        return f"{die} con {token} para dejarla protegida en una Salida"
     if m.dest in _ALL_SAFE:
-        return (f"Mover la ficha {n} a la casilla segura {m.dest} "
-                f"(dado {m.die})")
-    return f"Avanzar ficha {n} de {m.origin} a {m.dest} (dado {m.die})"
+        return f"{die} con {token} para llevarla al seguro"
+    return f"{die} para avanzar {token}" + (", la más adelantada" if lead else "")
 
 
-def short_move(m: Move) -> str:
-    dest = "Meta" if m.dest == GOAL else \
-        f"pasillo {m.dest % 100}" if m.dest >= COMMON_TRACK else str(m.dest)
-    extra = f" ✕{names(m.captured)}" if m.captured else ""
-    return f"Ficha {m.token + 1}: {m.origin}→{dest} ({m.die}){extra}"
+def _leader(color: str, positions) -> int | None:
+    """Índice de la ficha más adelantada en el recorrido común."""
+    track = [(progress_ratio(color, p), i) for i, p in enumerate(positions)
+             if 0 <= p < COMMON_TRACK]
+    return max(track)[1] if len(track) > 1 else None
 
 
-def summary(moves: tuple[Move, ...]) -> str:
-    text = "; luego ".join(
-        p if i == 0 else p[0].lower() + p[1:]
-        for i, p in enumerate(move_phrase(m) for m in moves))
-    return text + "."
+def advice(moves: tuple[Move, ...], color: str, positions, dice) -> str:
+    """«Usa el 3 con la ficha 1 para llevarla al seguro y luego el 4…»."""
+    left, parts, prev = list(dice), [], None
+    lead = _leader(color, positions)
+    for m in moves:
+        token = "la misma ficha" if m.token == prev else f"la ficha {m.token + 1}"
+        parts.append(_clause(m, _die_words(m.die, left), token,
+                             m.token == lead and m.token != prev))
+        prev = m.token
+    return "Usa " + " y luego ".join(parts) + "."
 
 
-def benefits(metrics: dict) -> list[str]:
-    out = []
-    if metrics["crowned"]:
-        out.append(f"Corona {metrics['crowned']} ficha(s) en la Meta.")
-    if metrics["captured"]:
-        out.append(f"Captura a {names(metrics['captured'])} y lo devuelve "
-                   "a la cárcel.")
-    if metrics["safe"]:
-        out.append("La ficha queda en una casilla protegida.")
-    if metrics["risk_before"] > metrics["risk_after"]:
-        out.append(f"Reduce el riesgo de captura de {pct(metrics['risk_before'])} % "
-                   f"a {pct(metrics['risk_after'])} %.")
-    if metrics["capture_chance_next"] > 0:
-        out.append(f"Deja {pct(metrics['capture_chance_next'])} % de opción de "
-                   "capturar en tu próximo tiro.")
-    out.append(f"Avanza {metrics['steps']} casilla(s).")
-    return out
+def why(category: str, metrics: dict, moves: tuple[Move, ...] = ()) -> str:
+    """Una razón corta (la más importante) sin cifras."""
+    enters = any(m.origin < COMMON_TRACK <= m.dest != GOAL for m in moves)
+    before, after = metrics["risk_before"], metrics["risk_after"]
+    if category == "crown":
+        return "¡Una ficha menos para ganar!"
+    if category == "capture":
+        return f"{names(metrics['captured'])} vuelve a la cárcel."
+    if before - after >= 0.08 and after < 0.10:
+        return "Así sacas tu ficha del peligro."
+    if metrics["safe"] and not enters:   # el pasillo ya lo dice el consejo
+        return "Ahí ningún rival puede capturarla."
+    if metrics["capture_chance_next"] >= 0.25:
+        return "Además quedas cerca para capturar en tu próximo tiro."
+    return ""
 
 
-def risk_sentence(metrics: dict) -> str:
-    after, hits = metrics["risk_after"], metrics["risk_hits"]
-    if after <= 0:
-        return "Sin riesgo: ningún rival puede capturarla en su próximo tiro."
-    before = metrics["risk_before"]
-    text = (f"Riesgo de captura tras la jugada: {pct(after)} % "
-            f"({hits} de 36 tiros del rival más cercano)")
-    if before > 0:
-        text += f"; antes era {pct(before)} %"
-    return text + "."
+def discarded_note(discarded: int | None) -> str:
+    return "" if not discarded else \
+        f"El {discarded} no tiene jugada legal y se pierde."
 
 
-def comparison_sentence(n_legal: int, margin: float | None) -> str:
-    if n_legal <= 1:
-        return "Es la única jugada legal."
-    text = f"Es la mejor de {n_legal} jugadas legales"
-    if margin is not None and margin >= 0.05:
-        text += (f": supera a la siguiente opción por {margin:.1f} puntos de "
-                 "valor esperado")
-    return text + "."
-
-
-def technical_reason(moves, metrics: dict, n_legal: int,
-                     margin: float | None) -> str:
-    return " ".join([summary(moves), comparison_sentence(n_legal, margin),
-                     risk_sentence(metrics)])
+def short_option(moves: tuple[Move, ...], dice) -> str:
+    """Resumen de una alternativa (sin casillas)."""
+    left = list(dice)
+    text = " y ".join(_clause(m, _die_words(m.die, left),
+                              f"la ficha {m.token + 1}", False) for m in moves)
+    return text[:1].upper() + text[1:]

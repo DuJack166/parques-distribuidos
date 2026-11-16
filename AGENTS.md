@@ -15,6 +15,6 @@
 
 ## 3. Bots e Inteligencia Artificial (Nota 2)
 - **Bots solo a petición del jugador:** se añaden en la pre-sala (1 a 3, dificultad Normal o Difícil). Cada Bot es un **cliente TCP real** (`server/bots/bot_client.py`, un hilo y un `socket` propios) que usa el mismo protocolo, semáforo y validación del servidor que un humano. Un Bot nunca accede al motor ni al generador de dados del servidor.
-- **Lógica determinista separada de la IA generativa:** las decisiones (Bots y recomendador) salen de `server/ai/` (Expecti-Maxⁿ con probabilidades exactas sobre los 36 tiros). Los modelos de lenguaje (`server/llm/`) solo redactan explicaciones y chat; nunca eligen jugadas ni aportan cifras.
+- **Lógica determinista separada de la IA generativa:** las decisiones (Bots y recomendador) salen de `server/ai/` (Expecti-Maxⁿ con probabilidades exactas sobre los 36 tiros). Los modelos de lenguaje (`server/llm/`) solo reescriben el consejo del recomendador; nunca eligen jugadas ni aportan cifras. Los Bots no usan IA generativa (juegan y chatean solo con el motor y sus frases de personalidad).
 - **Claves:** `GEMINI_API_KEY` / `OPENAI_API_KEY` se leen de variables de entorno en el servidor; prohibido enviarlas al cliente, registrarlas en logs o subirlas al repositorio. Toda llamada a la IA es asíncrona, con tiempo máximo y respaldo determinista.
 - **Pruebas sin red:** los tests usan proveedores simulados (`AI_PROVIDER=none` en `tests/conftest.py`).

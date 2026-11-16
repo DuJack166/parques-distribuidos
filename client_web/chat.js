@@ -27,17 +27,15 @@ const Chat = {
     input.value = "";
   },
 
-  reset(ai) {
+  reset() {
     this.seen.clear();
     $("chat-log").innerHTML = "";
-    const who = {gemini: "Gemini", openai: "OpenAI"}[(ai || {}).provider];
-    $("chat-ai").textContent = who ? `✨ Bots con ${who}` : "Bots con frases propias";
   },
 };
 
 App.handlers.CHAT_MSG = p => Chat.add(p);
 {
   const started = App.handlers.GAME_STARTED;
-  App.handlers.GAME_STARTED = p => { started(p); if (S.registered) Chat.reset(p.ai); };
+  App.handlers.GAME_STARTED = p => { started(p); if (S.registered) Chat.reset(); };
 }
 document.addEventListener("DOMContentLoaded", () => $("chat-form").addEventListener("submit", e => Chat.send(e)));

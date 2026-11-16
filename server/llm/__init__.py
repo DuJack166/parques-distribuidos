@@ -3,8 +3,8 @@
 """Integración opcional con modelos de lenguaje.
 
 La IA generativa **no decide jugadas ni calcula probabilidades**: recibe
-los resultados del motor (``server/ai``) y redacta explicaciones o
-mensajes de chat.  Las claves se leen de variables de entorno en el
+los resultados del motor (``server/ai``) y reescribe el consejo del
+recomendador (los Bots no la usan).  Las claves se leen de variables de entorno en el
 servidor y nunca se envían al cliente.  Sin clave, sin red o ante
 cualquier error, el juego usa textos deterministas de respaldo.
 """

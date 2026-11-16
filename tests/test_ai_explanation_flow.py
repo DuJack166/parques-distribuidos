@@ -30,7 +30,7 @@ class TestServerFallback:
 
     def test_ai_text_arrives_after_the_engine_recommendation(self, duo):  # noqa: F811
         srv, a, b = duo
-        fake = FakeProvider("Avanza con calma: tu ficha queda sin riesgo.")
+        fake = FakeProvider("Avanza con calma tu ficha 1: queda sin riesgo.")
         srv.llm = LLMService(CFG, fake)
         rec = self.play(srv, a)
         assert rec["ai"]["pending"] and rec["explanation_source"] == "motor"
@@ -40,7 +40,7 @@ class TestServerFallback:
             threading.Event().wait(0.01)
         exp = msgs(a, "AI_EXPLANATION")[-1]["payload"]
         assert exp == {"seq": rec["seq"], "source": "gemini",
-                       "text": "Avanza con calma: tu ficha queda sin riesgo."}
+                       "text": "Avanza con calma tu ficha 1: queda sin riesgo."}
         assert not msgs(b, "AI_EXPLANATION")
         # el modelo recibió solo los datos del motor
         assert rec["summary"] in fake.calls[0][1]
@@ -63,7 +63,7 @@ class TestServerFallback:
         rec = self.play(srv, a)
         self.wait_fallback(a)
         assert msgs(a, "AI_EXPLANATION")[-1]["payload"]["text"] is None
-        assert "Avanzar" in rec["reason"] or "Mover" in rec["reason"]
+        assert rec["reason"].startswith("Usa ")
         send(srv, a, "DRAG_MOVE", {"token_index": rec["token_index"],
                                    "origin": rec["origin"],
                                    "destination": rec["destination"],

@@ -37,6 +37,10 @@ class GameSetupMixin:
                 self._send(session, make_msg("ERROR", {
                     "reason": "La partida ya inició"}))
                 return
+            if self.bots.pending():
+                self._send(session, make_msg("ERROR", {
+                    "reason": "Espera un momento: un Bot se está conectando"}))
+                return
             try:
                 self.turns.start_game()
             except ValueError:

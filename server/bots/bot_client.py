@@ -7,108 +7,50 @@ jugadas.  Solo conoce la información **pública** que llega por la red:
 no accede al motor del servidor ni a su generador aleatorio.
 
 Las decisiones las toma una política de ``server/ai/policies.py``
-(Normal u oportunista / Difícil o Expecti-Maxⁿ); el chat, ``ChatBrain``.
+(Normal u oportunista / Difícil o Expecti-Maxⁿ); el chat, ``ChatBrain``
+con frases de su personalidad.  Los Bots no usan IA generativa.
 """
 from __future__ import annotations
 
-import json
 import logging
 import os
-import socket
 import threading
 import time
 import uuid
 
 from server.ai.policies import make_policy
-from server.ai.state import make_state
+from server.ai.state import _values, legal_moves, make_state
 from server.bots.chat_brain import ChatBrain
-from server.bots.events import (describe_dice, describe_move,
-                                public_context)
+from server.bots.events import describe_dice, describe_move
+from server.bots.bot_socket import BotSocket
 from server.bots.personalities import PERSONALITIES
-from server.protocol import send
 
 log = logging.getLogger(__name__)
-_MAX_RETRIES = 3
+_MAX_RETRIES = 6
 
 
-class BotClient(threading.Thread):
+class BotClient(BotSocket):
     def __init__(self, host: str, port: int, name: str, color: str,
-                 difficulty: str, ticket: str, llm=None, coordinator=None,
+                 difficulty: str, ticket: str, coordinator=None,
                  rng=None, delay_ms: float | None = None, on_exit=None) -> None:
-        super().__init__(daemon=True, name=f"bot-{color}")
-        self.addr, self.bot_name, self.color = (host, port), name, color
+        super().__init__(host, port, name, color)
         self.difficulty, self.ticket, self.on_exit = difficulty, ticket, on_exit
         self.login = {"bot_ticket": ticket}   # credencial de registro
         self.policy = make_policy(difficulty, rng)
-        self.brain = ChatBrain(name, PERSONALITIES[difficulty], llm,
-                               coordinator, rng)
+        self.brain = ChatBrain(name, PERSONALITIES[difficulty], coordinator,
+                               rng)
         self.delay = (float(os.getenv("BOT_DELAY_MS", "900"))
                       if delay_ms is None else delay_ms) / 1000.0
         self.positions: dict[str, list[int]] = {}
         self.order, self.exited = [], set()
         self.names: dict[str, str] = {}       # color → nombre
-        self.turn, self.last_event = "", ""
+        self.turn = ""
         self.dice: tuple[int, int] = (0, 0)
         self.remaining: list[int] = []
         self.plan: list = []
-        self._sock: socket.socket | None = None
-        self._wlock = threading.Lock()
-        self._alive, self._retries, self._last_action = True, 0, None
-        self._t0, self._ts = time.monotonic(), 0.0
-
-    # ── Red ─────────────────────────────────────────────────────────
-
-    def run(self) -> None:
-        try:
-            self._sock = socket.create_connection(self.addr, timeout=5)
-            self._sock.settimeout(None)
-            self._send("AUTH_LOGIN", {"username": self.bot_name,
-                                      "color": self.color, **self.login})
-            buf = b""
-            while self._alive:
-                chunk = self._sock.recv(4096)
-                if not chunk:
-                    break
-                buf += chunk
-                while b"\n" in buf:
-                    line, buf = buf.split(b"\n", 1)
-                    if line.strip():
-                        self._on_line(line)
-        except OSError as exc:
-            log.info("Bot %s desconectado: %s", self.bot_name, exc)
-        except Exception:
-            log.exception("Bot %s falló", self.bot_name)
-        finally:
-            self.stop()
-            if self.on_exit:
-                self.on_exit(self)
-
-    def stop(self) -> None:
-        self._alive = False
-        sock, self._sock = self._sock, None
-        if sock is not None:
-            try:
-                sock.shutdown(socket.SHUT_RDWR)
-            except OSError:
-                pass
-            sock.close()
-
-    def _send(self, mtype: str, payload: dict | None = None) -> None:
-        sock = self._sock
-        if sock is not None:
-            with self._wlock:
-                send(sock, {"type": mtype, "sender": self.bot_name,
-                            "timestamp": time.time(), "payload": payload or {}})
-
-    def _on_line(self, line: bytes) -> None:
-        try:
-            msg = json.loads(line.decode("utf-8", "replace"))
-        except ValueError:
-            return
-        self._t0, self._ts = time.monotonic(), msg.get("timestamp", 0.0)
-        handler = getattr(self, "_h_" + str(msg.get("type", "")).lower(), None)
-        if handler:
-            handler(msg.get("payload") or {})
+        self.joined = threading.Event()       # AUTH_OK recibido
+        self._retries, self._last_action = 0, None
+        self._failed: set[tuple[int, int]] = set()   # (ficha, dado) rechazados
 
     # ── Acciones de juego (con pausa para que se vea la jugada) ─────
 
@@ -145,10 +87,32 @@ class BotClient(threading.Thread):
         if not self.plan:
             return
         m = self.plan.pop(0)
-        self._act("DRAG_MOVE", {"token_index": m.token, "origin": m.origin,
-                                "destination": m.dest, "dice_value": m.die})
+        self._drag(m.token, m.origin, m.dest, m.die)
+
+    def _drag(self, token: int, origin: int, dest: int, die: int) -> None:
+        self._last_move = (token, die)
+        self._act("DRAG_MOVE", {"token_index": token, "origin": origin,
+                                "destination": dest, "dice_value": die})
+
+    def _recover(self) -> None:
+        """Tras un ``MOVE_FAIL``: replanifica y, si el plan repite una
+        jugada rechazada, prueba otra jugada legal (nunca se queda quieto)."""
+        self.plan.clear()
+        plan = self.policy.choose(self._state(), self.color, self.dice,
+                                  self.remaining)
+        if plan and (plan.moves[0].token, plan.moves[0].die) not in self._failed:
+            self.plan = list(plan.moves)
+            return self._play_next()
+        mine = self.positions.get(self.color, [])
+        for idx, die, dest in legal_moves(self._state(), self.color,
+                                          _values(self.remaining)):
+            if (idx, die) not in self._failed:
+                return self._drag(idx, mine[idx], dest, die)
 
     # ── Mensajes del servidor ───────────────────────────────────────
+
+    def _h_auth_ok(self, p: dict) -> None:
+        self.joined.set()
 
     def _h_auth_fail(self, p: dict) -> None:
         log.warning("Bot %s rechazado: %s", self.bot_name, p.get("reason"))
@@ -171,6 +135,7 @@ class BotClient(threading.Thread):
     def _h_turn_start(self, p: dict) -> None:
         self.turn, self.remaining, self.plan = p.get("color", ""), [], []
         self._retries = 0
+        self._failed.clear()
         if self._mine():
             self._act("ROLL_DICE")
 
@@ -209,7 +174,8 @@ class BotClient(threading.Thread):
             self._comment(("crown", {}, f"{self.bot_name} coronó una ficha"))
 
     def _h_move_fail(self, p: dict) -> None:
-        self._retry(lambda: (self.plan.clear(), self._play_next()))
+        self._failed.add(getattr(self, "_last_move", None))
+        self._retry(self._recover)
 
     def _h_error(self, p: dict) -> None:   # solo el choque transitorio
         if self._last_action and "en curso" in str(p.get("reason", "")):
@@ -239,11 +205,9 @@ class BotClient(threading.Thread):
 
     def _comment(self, event: tuple | None) -> None:
         if event:
-            kind, ctx, self.last_event = event
+            kind, ctx, _text = event
             self._say(self.brain.react(kind, key=self._ts, **ctx))
 
     def _h_chat_msg(self, p: dict) -> None:
         if p.get("kind") == "human":
-            self.brain.reply(p, public_context(
-                self.bot_name, self.names.get(self.turn, ""),
-                self.last_event, self.names, self.positions), self._say)
+            self.brain.reply(p, self._say)

@@ -1,10 +1,10 @@
 # Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 # server/bots/personalities.py – Personalidad de cada Bot según su dificultad.
-"""Nombres, estilo (para el modelo de lenguaje) y frases de respaldo.
+"""Nombres, estilo y frases de cada Bot.
 
-Las frases por evento son instantáneas y no gastan API; el modelo de
-lenguaje solo se usa cuando un jugador le habla al Bot.  ``{rival}`` y
-``{pct}`` se rellenan con datos reales de la partida.
+Todas las frases son plantillas instantáneas (sin API externas).
+``{rival}`` y ``{pct}`` se rellenan con datos reales de la partida
+calculados por el motor.
 """
 from __future__ import annotations
 

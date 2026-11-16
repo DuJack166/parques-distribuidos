@@ -73,11 +73,12 @@ def _moves_payload(plan: Plan) -> list[dict]:
             for m in plan.moves]
 
 
-def _option_payload(state, color, best: Option, o: Option, rank: int) -> dict:
+def _option_payload(state, color, best: Option, o: Option, rank: int,
+                    remaining) -> dict:
     m = plan_metrics(state, color, o.plan)
     comparable = o.searched == best.searched
     return {"rank": rank,
-            "summary": " + ".join(explain.short_move(x) for x in o.plan.moves),
+            "summary": explain.short_option(o.plan.moves, remaining),
             "moves": _moves_payload(o.plan),
             "delta": round(best.value - o.value, 1) if comparable else None,
             "risk_after": explain.pct(m["risk_after"]),
@@ -98,15 +99,20 @@ def build(state: GameState, color: str, result: SearchResult,
         if second and second.searched == best.searched else None
     category = explain.category_of(plan.moves)
     pct = explain.pct
+    advice = explain.advice(plan.moves, color, state.of(color), remaining)
+    reason = " ".join(t for t in (
+        advice, explain.why(category, metrics, plan.moves),
+        explain.discarded_note(plan.discarded)) if t)
     return {
         "token_index": first.token, "origin": first.origin,
         "destination": first.dest, "dice_value": first.die,
         "plan": _moves_payload(plan),
         "category": category, "label": explain.CATEGORY_LABEL[category],
-        "summary": explain.summary(plan.moves),
-        "reason": explain.technical_reason(plan.moves, metrics, n_legal, margin),
+        "summary": advice,
+        "reason": reason,
+        "risk_level": explain.risk_level(metrics["risk_after"]),
+        "risk_text": explain.risk_text(metrics["risk_after"]),
         "explanation_source": "motor",
-        "benefits": explain.benefits(metrics),
         "metrics": {
             "captured": metrics["captured"],
             "risk_before": pct(metrics["risk_before"]),
@@ -119,8 +125,9 @@ def build(state: GameState, color: str, result: SearchResult,
         },
         "risk": metrics["risk_hits"],
         "alternatives": n_legal,
-        "options": [_option_payload(state, color, best, o, k + 2)
+        "options": [_option_payload(state, color, best, o, k + 2, remaining)
                     for k, o in enumerate(result.options[1:4])],
+        "margin": None if margin is None else round(margin, 1),
         "engine": {"name": ENGINE_NAME, "depth": result.depth,
                    "depth_label": DEPTH_LABEL[result.depth],
                    "plans": len(result.options), "nodes": result.nodes,
@@ -139,21 +146,12 @@ def recommend(state: GameState, color: str, dice, remaining=None,
 
 
 def facts_for_llm(rec: dict) -> dict:
-    """Datos estructurados que recibe el modelo de lenguaje (solo cifras
-    calculadas por el motor)."""
-    best_alt = rec["options"][0] if rec["options"] else None
+    """Datos que recibe el modelo de lenguaje: el consejo ya decidido por
+    el motor, sin números de casilla ni porcentajes (solo fichas y dados)."""
     return {
-        "jugada": rec["summary"],
-        "categoria": rec["label"],
-        "beneficios": rec["benefits"],
-        "riesgo_antes_pct": rec["metrics"]["risk_before"],
-        "riesgo_despues_pct": rec["metrics"]["risk_after"],
-        "tiros_rival_que_capturan_de_36": rec["metrics"]["risk_hits"],
-        "opcion_de_capturar_proximo_tiro_pct":
-            rec["metrics"]["capture_chance_next"],
-        "jugadas_legales": rec["alternatives"],
-        "mejor_alternativa": None if best_alt is None else {
-            "jugada": best_alt["summary"],
-            "ventaja_puntos": best_alt["delta"],
-            "riesgo_despues_pct": best_alt["risk_after"]},
+        "consejo": rec["reason"],
+        "tipo_de_jugada": rec["label"],
+        "riesgo_tras_la_jugada": rec["risk_level"],
+        "fichas_y_dados": [{"ficha": m["token_index"] + 1,
+                            "dado": m["dice_value"]} for m in rec["plan"]],
     }

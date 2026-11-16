@@ -13,6 +13,7 @@ import time
 
 import pytest
 
+import server.bots.bot_manager as bot_manager
 import server.game_setup as game_setup
 from server.bots.bot_client import BotClient
 from server.main import ParquesServer
@@ -130,6 +131,33 @@ class TestLobbyBots:
             assert wait_for(lambda: fake.of("AUTH_FAIL"))
             fake.stop()
         assert human.lobby()["count"] == 2
+
+    def test_bot_is_seated_when_add_returns(self, server, human):
+        assert server.bots.add("green", "hard") is None   # espera su AUTH_OK
+        assert any(p["color"] == "green" for p in server.turns.get_players())
+
+    def test_connecting_bot_reserves_its_color_and_blocks_start(self, server, human):
+        class Connecting:          # Bot creado que aún no se registra
+            joined, ticket = threading.Event(), ""
+            def stop(self): pass   # noqa: E704
+        server.bots._bots["blue"] = Connecting()
+        other = Human(server.port, "Ana", "blue")
+        other.start()
+        assert wait_for(lambda: other.of("AUTH_FAIL"))
+        assert "Bot" in other.of("AUTH_FAIL")[0]["reason"]
+        other.stop()
+        human.send("GAME_START")
+        assert wait_for(lambda: any("conectando" in e["reason"]
+                                    for e in human.of("ERROR")))
+        assert not server.game_started
+        server.bots._bots.pop("blue")
+
+    def test_error_and_free_color_when_the_bot_cannot_join(self, server, human,
+                                                           monkeypatch):
+        monkeypatch.setattr(bot_manager, "JOIN_TIMEOUT_S", 0.3)
+        monkeypatch.setattr(BotClient, "run", lambda self: None)
+        assert "No se pudo conectar" in server.bots.add("green", "normal")
+        assert not server.bots.reserved("green") and server.bots.count() == 0
 
     def test_bots_leave_when_the_last_human_leaves_the_lobby(self, server, human):
         add_bot(human, "green", "hard", 1)

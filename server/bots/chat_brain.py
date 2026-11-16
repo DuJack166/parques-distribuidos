@@ -5,9 +5,8 @@
 * ``react``: frase de plantilla según la personalidad (instantánea, sin
   API) ante capturas, pares, salidas de cárcel, seguros, jugadas
   arriesgadas, coronaciones, victoria o derrota.
-* ``reply``: cuando un humano escribe, **un** Bot responde con el modelo
-  de lenguaje y el contexto público de la partida; si no hay proveedor,
-  tarda demasiado o falla, usa una frase de respaldo.
+* ``reply``: cuando un humano escribe, **un** Bot responde con una frase
+  de su personalidad (sin IA generativa: los Bots no usan API externas).
 
 Controles: enfriamiento por Bot, un solo Bot por evento o mensaje
 (``ChatCoordinator``) y probabilidad de reacción por tipo de evento.
@@ -21,8 +20,6 @@ import time
 from collections import deque
 
 from server.bots.personalities import BOT_PREFIX, Personality
-from server.llm import prompts
-from server.llm.guard import check_chat
 
 COOLDOWN_S: float = float(os.getenv("BOT_CHAT_COOLDOWN_S", "8"))
 REPLY_COOLDOWN_S: float = 2.0
@@ -55,11 +52,11 @@ class ChatCoordinator:
 
 
 class ChatBrain:
-    def __init__(self, name: str, personality: Personality, llm=None,
+    def __init__(self, name: str, personality: Personality,
                  coordinator: ChatCoordinator | None = None,
                  rng: random.Random | None = None, clock=time.monotonic) -> None:
         self.name, self.personality = name, personality
-        self.llm, self.coordinator = llm, coordinator or ChatCoordinator()
+        self.coordinator = coordinator or ChatCoordinator()
         self.rng, self.clock = rng or random.Random(), clock
         self.short = name[len(BOT_PREFIX):].casefold() \
             if name.startswith(BOT_PREFIX) else name.casefold()
@@ -93,7 +90,7 @@ class ChatBrain:
     def addressed(self, text: str) -> bool:
         return self.short in text.casefold()
 
-    def reply(self, msg: dict, context: dict, send) -> bool:
+    def reply(self, msg: dict, send) -> bool:
         """Responde a un ``CHAT_MSG`` humano llamando ``send(texto)``.
 
         Devuelve ``False`` si este Bot no contesta (otro Bot lo hará, o
@@ -109,15 +106,5 @@ class ChatBrain:
         elif self.coordinator.mentioned(text) or not self.coordinator.claim(key):
             return False                       # le hablan a otro / ya respondieron
         self._last_reply = now
-        fallback = self.rng.choice(self.personality.replies)
-        ctx = {**context, "jugador": msg.get("username"), "mensaje": text[:200]}
-
-        def deliver(answer: str | None) -> None:
-            send(answer or fallback)   # None: falló o inventó cifras
-
-        if self.llm is None or not self.llm.request(
-                prompts.chat_system(self.personality.style, self.name),
-                prompts.chat_prompt(ctx), deliver, max_tokens=256,
-                transform=lambda t: check_chat(t, ctx)):
-            send(fallback)
+        send(self.rng.choice(self.personality.replies))
         return True

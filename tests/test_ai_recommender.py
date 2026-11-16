@@ -33,7 +33,7 @@ class TestPayload:
                                        first["destination"], first["dice_value"])
         assert rec["engine"]["name"] == ENGINE_NAME and rec["engine"]["depth"] == 2
         assert rec["category"] in ("crown", "capture", "safe", "advance")
-        assert rec["benefits"] and rec["reason"] and rec["summary"]
+        assert rec["reason"].startswith(rec["summary"]) and rec["risk_text"]
         assert rec["explanation_source"] == "motor"
         json.dumps(rec)   # serializable para el protocolo
 
@@ -42,8 +42,8 @@ class TestPayload:
                         "red", (5, 3), budget_ms=5000)
         assert rec["category"] == "capture" and rec["label"] == "Captura"
         assert rec["metrics"]["captured"] == ["green"]
-        assert "Capturar" in rec["reason"] and "Verde" in rec["reason"]
-        assert any("Captura a Verde" in b for b in rec["benefits"])
+        assert "capturar a Verde" in rec["reason"]
+        assert "Verde vuelve a la cárcel" in rec["reason"]
 
     def test_risk_numbers_come_from_the_exact_table(self):
         st = duel([20, 34, GOAL, GOAL], [18, 100, 100, 100])
@@ -64,7 +64,9 @@ class TestPayload:
                         "red", (4, 6), [4], budget_ms=5000)
         assert rec["destination"] == 24 and rec["metrics"]["safe"]
         assert rec["metrics"]["risk_after"] == 0 and rec["risk"] == 0
-        assert "Sin riesgo" in rec["reason"]
+        assert rec["risk_level"] == "ninguno"
+        assert rec["reason"] == ("Usa el 4 con la ficha 1 para llevarla al "
+                                 "seguro. Así sacas tu ficha del peligro.")
         assert rec["metrics"]["risk_before"] > 0
 
     def test_alternatives_are_ranked_below_the_best(self):
@@ -83,7 +85,8 @@ class TestPayload:
         facts = facts_for_llm(rec)
         allowed = numbers_in(json.dumps(rec, ensure_ascii=False))
         assert numbers_in(json.dumps(facts, ensure_ascii=False)) <= allowed | {"36"}
-        assert facts["jugada"] == rec["summary"]
+        assert facts["consejo"] == rec["reason"]
+        assert "%" not in json.dumps(facts) and "casilla" not in json.dumps(facts)
 
 
 class TestPrivateDelivery:

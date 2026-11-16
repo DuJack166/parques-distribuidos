@@ -77,7 +77,7 @@ class TestCapturePriority:
 
         rec = best_move(engine, "red", (1, 1))
         assert rec is not None
-        assert "Capturar" in rec["reason"] or "rival" in rec["reason"]
+        assert "capturar a Verde" in rec["reason"]
 
     def test_no_capture_on_safe_square(self, engine):
         """No recomienda captura si rival está en seguro."""
@@ -164,10 +164,7 @@ class TestAdvance:
         engine.force_position("red", 0, 10)
         rec = best_move(engine, "red", (2, 3))
         assert rec is not None
-        # Verificar presencia de palabras en español
-        spanish_words = ["ficha", "Avanzar", "Coronar",
-                         "Capturar", "casilla", "Sacar", "Mover"]
-        assert any(w in rec["reason"] for w in spanish_words)
+        assert rec["reason"].startswith("Usa ") and "ficha" in rec["reason"]
 
 
 
@@ -191,7 +188,7 @@ class TestRiskAndJustification:
         engine.force_position("green", 0, 14)
         rec = best_move(engine, "red", (2, 6), remaining=[2])
         assert rec["origin"] == 30 and rec["risk"] == 0
-        assert "Sin riesgo" in rec["reason"]
+        assert rec["risk_text"] == "Sin riesgo de captura"
 
     def test_payload_has_category_and_alternatives(self, engine):
         engine.force_position("red", 0, 3)
@@ -199,7 +196,8 @@ class TestRiskAndJustification:
         rec = best_move(engine, "red", (1, 1))
         assert rec["category"] == "capture" and rec["label"] == "Captura"
         assert rec["alternatives"] >= 2
-        assert "Verde" in rec["reason"] and "mejor de" in rec["reason"]
+        assert "Verde" in rec["reason"] and rec["risk_level"] in (
+            "ninguno", "bajo", "medio", "alto")
 
     def test_entering_hallway_is_safe_category(self, engine):
         engine.force_position("red", 0, 62)

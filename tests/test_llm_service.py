@@ -169,16 +169,17 @@ class TestProviders:
 
 
 class TestGuard:
-    FACTS = {"jugada": "Avanzar ficha 2 de 10 a 13 (dado 3).", "riesgo_despues_pct": 8,
-             "tiros_rival_que_capturan_de_36": 3}
+    FACTS = {"consejo": "Usa el 3 para avanzar la ficha 2.",
+             "fichas_y_dados": [{"ficha": 2, "dado": 3}]}
 
     def test_accepts_only_engine_numbers(self):
-        ok = "Mueve la ficha 2 a la casilla 13: el riesgo queda en 8 %."
+        ok = "Avanza tu ficha 2 con el 3 y sigue sumando terreno."
         assert guard.check_explanation(ok, self.FACTS) == ok
 
     @pytest.mark.parametrize("text", [
         "Con esta jugada tienes 75 % de ganar la partida.",     # cifra inventada
-        "Mejor mueve la ficha 4 a la casilla 20.",              # otra jugada
+        "Mejor mueve la ficha 4 con el 6.",                     # otra jugada
+        "Mueve la ficha 2 a la casilla 3.",                     # casilla
         "", "ok"])
     def test_rejects_invented_numbers_or_empty(self, text):
         assert guard.check_explanation(text, self.FACTS) is None

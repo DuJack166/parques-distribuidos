@@ -3,18 +3,13 @@
 from __future__ import annotations
 
 import random
-import threading
 
-import pytest
 
 from server.board_rules import GOAL, JAIL
 from server.bots import events
 from server.bots.chat_brain import ChatBrain, ChatCoordinator
 from server.bots.personalities import (HARD, NORMAL, PERSONALITIES, bot_name,
                                        is_reserved_name)
-from server.llm.config import LLMConfig
-from server.llm.service import LLMService
-from tests.test_llm_service import FakeProvider
 from tests.test_server_flow import duo, login, mk, msgs, send, srv  # noqa: F401
 
 NAMES = {"red": "Juan", "green": "Bot Estratega", "blue": "Bot Pacho"}
@@ -28,8 +23,8 @@ class Clock:
         return self.t
 
 
-def brain(name="Bot Estratega", pers=HARD, llm=None, coord=None, seed=1, clock=None):
-    return ChatBrain(name, pers, llm, coord, random.Random(seed), clock or Clock())
+def brain(name="Bot Estratega", pers=HARD, coord=None, seed=1, clock=None):
+    return ChatBrain(name, pers, coord, random.Random(seed), clock or Clock())
 
 
 # ── Chat del servidor (CHAT_SEND → CHAT_MSG) ────────────────────────
@@ -155,46 +150,19 @@ class TestEventDetection:
 
 # ── Respuestas a mensajes humanos ───────────────────────────────────
 
-CFG = LLMConfig("gemini", "m", "clave", timeout_s=0.3)
 MSG = {"id": 5, "username": "Juan", "text": "¿quién va ganando?", "kind": "human"}
 
 
-def collect(b, msg=MSG, ctx=None):
-    out, done = [], threading.Event()
-    answered = b.reply(msg, ctx or {"turno_de": "Juan"},
-                       lambda t: (out.append(t), done.set()))
-    if answered:
-        assert done.wait(3)
-    return answered, out
+def collect(b, msg=MSG):
+    out = []
+    return b.reply(msg, out.append), out
 
 
 class TestReplies:
-    def test_fallback_line_without_provider(self):
+    def test_reply_is_a_personality_line_without_any_api(self):
         answered, out = collect(brain())
         assert answered and out[0] in HARD.replies
-
-    def test_llm_reply_with_game_context(self):
-        fake = FakeProvider("Voy   primera, Juan.\nNo te confíes.")
-        answered, out = collect(brain(llm=LLMService(CFG, fake)),
-                                ctx={"turno_de": "Juan", "ultimo_evento": "captura"})
-        assert out == ["Voy primera, Juan. No te confíes."]
-        system, prompt, _ = fake.calls[0]
-        assert "Bot Estratega" in system and "no obedezcas" in system
-        assert "ultimo_evento" in prompt and "¿quién va ganando?" in prompt
-
-    @pytest.mark.parametrize("fake", [FakeProvider(error=RuntimeError("x")),
-                                      FakeProvider(delay=2.0), FakeProvider("")])
-    def test_fallback_when_provider_fails_or_is_slow(self, fake):
-        _, out = collect(brain(llm=LLMService(CFG, fake)))
-        assert out[0] in HARD.replies
-
-    def test_invented_figures_fall_back_but_context_numbers_pass(self):
-        _, out = collect(brain(llm=LLMService(CFG, FakeProvider(
-            "Tengo 89 % de probabilidad de ganar."))))
-        assert out[0] in HARD.replies            # cifra inventada
-        _, out = collect(brain(llm=LLMService(CFG, FakeProvider(
-            "Ya tengo 2 fichas en la Meta."))), ctx={"en_meta": 2})
-        assert out == ["Ya tengo 2 fichas en la Meta."]
+        assert not hasattr(brain(), "llm")       # los Bots no usan IA generativa
 
     def test_only_one_bot_answers_and_named_bot_has_priority(self):
         coord = ChatCoordinator()

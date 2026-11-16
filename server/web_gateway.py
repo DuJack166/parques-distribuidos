@@ -31,7 +31,19 @@ app = FastAPI(title="Parques Distribuido - Web Gateway")
 
 _STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "..", "client_web")
-app.mount("/static", StaticFiles(directory=_STATIC_DIR), name="static")
+
+
+class _RevalidatedStatic(StaticFiles):
+    """JS/CSS con ``Cache-Control: no-cache``: el navegador revalida con
+    ETag (respuesta 304 barata) y nunca usa código viejo tras un despliegue."""
+
+    def file_response(self, *args, **kwargs):
+        resp = super().file_response(*args, **kwargs)
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+
+
+app.mount("/static", _RevalidatedStatic(directory=_STATIC_DIR), name="static")
 
 
 @app.get("/")

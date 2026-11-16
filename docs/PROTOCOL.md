@@ -27,7 +27,7 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `ROLL_DICE` | `{}` | Solo el jugador en turno (semáforo). En la fase `TIRO_INICIAL` lanza el dado inicial. |
 | `DRAG_MOVE` | `{token_index, origin, destination, dice_value}` | `dice_value` ∈ {d1, d2, d1+d2}. Cada dado se puede jugar por separado (incluso sobre la ficha que acaba de capturar). `origin = -1` se rechaza: las fichas salen de la cárcel automáticamente con pares (ver `DICE_RESULT.jail_result`). |
 | `CROWN_SELECT` | `{token_index}` | Solo tras el premio de 3 pares (`crown_reward`). |
-| `BOT_ADD` / `BOT_REMOVE` | `{color, difficulty}` / `{color}` | Solo en la pre-sala. `difficulty` ∈ `normal, hard`; máximo 3 Bots. El Bot entra como cliente TCP con `AUTH_LOGIN {bot_ticket}`. |
+| `BOT_ADD` / `BOT_REMOVE` | `{color, difficulty}` / `{color}` | Solo en la pre-sala. `difficulty` ∈ `normal, hard`; máximo 3 Bots. El Bot entra como cliente TCP con `AUTH_LOGIN {bot_ticket}`; el servidor espera su registro y responde `LOBBY_STATE` o `ERROR`. |
 | `CHAT_SEND` | `{text, client_id}` | Máx. 200 caracteres; 1 mensaje cada 1.2 s; `client_id` evita duplicados. |
 | `STATS_QUERY` | `{query_type, username?}` | Permitido **sin registro** (solo lectura). `top_winners`, `player_stats`, `match_history`, `player_probability`, `registered_users`, `live_probabilities` (o `win_probability`). |
 
@@ -53,8 +53,8 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `CROWN_OK` | `{success, color, username, token_index, positions}` |
 | `GAME_OVER` | `{winner, color, reason: "meta" \| "abandono", positions, bot_lines:[{username,color,text}]}`. Si no queda ningún humano la partida termina por abandono sin ganador. Luego el lobby se reabre y todos deben volver a registrarse. |
 | `STATS_RESPONSE` | `{query_type, …resultados}`. `player_probability` → `{username, matches, wins, win_rate, smoothed_rate, live_progress, probability, method}`; `registered_users` → `{results:[username]}`; usuario inexistente → `{error}`. |
-| `RECOMMENDATION` | **Privado**, solo al humano en turno: `{seq, token_index, origin, destination, dice_value, plan:[…], category, label, reason, benefits, metrics:{captured, risk_before, risk_after, risk_hits, capture_chance_next, steps, safe}, options:[{rank, summary, delta, risk_after}], alternatives, engine, ai:{enabled, provider, model, pending}}`. `DICE_RESULT.recommendation` y `MOVE_OK.recommendation` solo llevan avisos públicos (cárcel, coronar, sin jugadas) o `null`. |
-| `AI_EXPLANATION` | `{seq, text \| null, source}`. Redacción de la IA generativa para la recomendación `seq`; `text: null` ⇒ queda la explicación del motor. |
+| `RECOMMENDATION` | **Privado**, solo al humano en turno: `{seq, token_index, origin, destination, dice_value, plan:[…], category, label, reason, summary, risk_level, risk_text, metrics:{captured, risk_before, risk_after, risk_hits, capture_chance_next, steps, safe}, options:[{rank, summary, delta, risk_after}], margin, alternatives, engine, ai:{enabled, provider, model, pending}}`. `reason`: consejo corto sin números de casilla (p. ej. «Usa el 3 con la ficha 1 para llevarla al seguro.»); `risk_level` ∈ `ninguno, bajo, medio, alto`. `DICE_RESULT.recommendation` y `MOVE_OK.recommendation` solo llevan avisos públicos (cárcel, coronar, sin jugadas) o `null`. |
+| `AI_EXPLANATION` | `{seq, text \| null, source}`. Consejo reescrito por la IA generativa para la recomendación `seq` (sin casillas ni porcentajes); `text: null` ⇒ queda el consejo del motor. |
 | `CHAT_MSG` | `{id, username, color, text, kind: "human" \| "bot", ts}` |
 | `ERROR` | `{reason}` (por ejemplo, `"Bloqueado por semáforo: no es tu turno"`) |
 

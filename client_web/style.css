@@ -117,7 +117,7 @@ kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(25
   font-weight: 600; color: #fde68a; background: rgba(250,204,21,.12); border: 1px dashed var(--gold); }
 
 .ia { border-color: rgba(167,139,250,.5); background: linear-gradient(160deg, #1e1b4b, var(--card)); }
-#rec-text { font-size: 13px; margin-bottom: 10px; }
+#rec-text { font-size: 14px; line-height: 1.45; margin-bottom: 10px; }
 .ia-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .accent-btn { padding: 8px 14px; font-weight: 700; color: #0b1220; background: #a78bfa; }
 .rec-label { text-transform: none; letter-spacing: 0; padding: 1px 8px; border-radius: 6px;
@@ -187,17 +187,12 @@ kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(25
 .bot-row { display: flex; gap: 6px; }
 .bot-row select { flex: 1; min-width: 0; padding: 8px; font: inherit; color: var(--text);
   background: var(--bg); border: 2px solid var(--line); border-radius: 10px; }
-.rec-plan { margin: 8px 0 6px 18px; font-size: 13px; } .rec-plan .hit { color: #fca5a5; font-weight: 700; }
-.rec-chips { display: flex; flex-wrap: wrap; gap: 5px; margin-bottom: 6px; }
 .chip { padding: 2px 8px; font-size: 11.5px; border-radius: 20px; background: rgba(255,255,255,.08);
   border: 1px solid var(--line); }
 .chip.safe { color: #86efac; border-color: rgba(34,197,94,.5); }
 .chip.risky { color: #fde68a; border-color: rgba(245,158,11,.6); }
 .chip.hit { color: #fecaca; border-color: rgba(239,68,68,.6); }
-.rec-benefits { margin: 0 0 6px 18px; font-size: 12px; color: #cbd5e1; }
-#rec-alt { margin-bottom: 8px; font-size: 12px; } #rec-alt summary { cursor: pointer; color: var(--accent); }
-.opt { padding: 4px 0; border-bottom: 1px solid rgba(37,50,79,.6); }
-#rec-source { margin: 4px 0; }
+#rec-source { flex: 1; } #rec-risk:empty { display: none; }
 #chat-log { list-style: none; height: 150px; overflow-y: auto; margin-bottom: 8px; font-size: 12.5px; }
 #chat-log li { padding: 3px 0; overflow-wrap: anywhere; } #chat-log li b { margin-right: 6px; }
 #chat-log li.bot b { color: #c4b5fd; } #chat-log li.me b { color: var(--accent); }

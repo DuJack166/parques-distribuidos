@@ -72,3 +72,11 @@ class TestGatewayConfig:
         import server.web_gateway as gw
         monkeypatch.setattr(gw, "_TCP_PORT", 1)
         assert gw._tcp_alive() is False
+
+    def test_static_files_are_revalidated(self):
+        """Tras un despliegue el navegador no reutiliza JS viejo."""
+        from fastapi.testclient import TestClient
+        from server.web_gateway import app
+        resp = TestClient(app).get("/static/render.js")
+        assert resp.status_code == 200
+        assert resp.headers["cache-control"] == "no-cache"

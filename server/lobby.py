@@ -113,6 +113,14 @@ class LobbyMixin:
                         "reason": "Ticket de Bot inválido"}))
                     return
                 res = {"ok": True, "username": user, "new_user": False}
+            elif self.bots.reserved(color):
+                self._send(session, make_msg("AUTH_FAIL", {
+                    "reason": "Ese color lo tiene un Bot. Elige otro."}))
+                return
+            elif self.turns.player_count() + self.bots.pending() >= 4:
+                self._send(session, make_msg("AUTH_FAIL", {
+                    "reason": "La sala está llena (máximo 4 jugadores)."}))
+                return
             else:
                 res = auth.authenticate(self.stats, self.throttle, user,
                                         str(p.get("pin") or ""),

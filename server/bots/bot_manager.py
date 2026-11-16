@@ -7,6 +7,12 @@ Cada Bot es un ``BotClient`` (hilo + socket TCP propio) que se conecta
 a este mismo servidor y se registra con un **ticket de un solo uso**
 guardado en memoria: los Bots no tienen cuenta, PIN ni token en la
 base de datos, y nadie más puede usar su nombre.
+
+``add`` espera (sin tener ningún candado) a que el Bot quede registrado:
+quien lo pidió recibe la confirmación o un error claro, y mientras se
+conecta su color queda reservado (ni humanos ni otro Bot lo toman, y la
+partida no puede iniciar).  Los Bots juegan solo con el motor
+matemático: no usan la IA generativa (ni para jugar ni para el chat).
 """
 from __future__ import annotations
 
@@ -23,6 +29,7 @@ from server.bots.personalities import bot_name
 log = logging.getLogger(__name__)
 MAX_BOTS: int = 3
 MAX_PLAYERS: int = 4
+JOIN_TIMEOUT_S: float = 5.0
 
 
 class BotManager:
@@ -62,12 +69,26 @@ class BotManager:
             self._tickets[ticket] = {"username": name, "color": color,
                                      "difficulty": difficulty}
             bot = BotClient("127.0.0.1", srv.port, name, color, difficulty,
-                            ticket, llm=srv.llm, coordinator=self.coordinator,
+                            ticket, coordinator=self.coordinator,
                             on_exit=self._on_bot_exit)
             self._bots[color] = bot
         bot.start()
-        log.info("Bot %s (%s, %s) creado", name, color, difficulty)
+        if not bot.joined.wait(JOIN_TIMEOUT_S) or not bot.is_alive():
+            self.remove(color)
+            log.warning("Bot %s no pudo registrarse", name)
+            return "No se pudo conectar el Bot; inténtalo de nuevo"
+        log.info("Bot %s (%s, %s) en la sala", name, color, difficulty)
         return None
+
+    def reserved(self, color: str) -> bool:
+        """Color tomado por un Bot (aunque aún se esté conectando)."""
+        with self._lock:
+            return color in self._bots
+
+    def pending(self) -> int:
+        """Bots creados que todavía no terminan de registrarse."""
+        with self._lock:
+            return sum(1 for b in self._bots.values() if not b.joined.is_set())
 
     def redeem(self, ticket: str, username: str, color: str) -> str | None:
         """Valida el ticket (un solo uso) y devuelve la dificultad."""

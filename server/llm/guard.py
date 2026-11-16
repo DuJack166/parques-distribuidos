@@ -3,10 +3,9 @@
 """Filtros para que la IA generativa no altere los cálculos del motor.
 
 * ``check_explanation``: acepta el texto solo si **todas** sus cifras
-  aparecen en los datos enviados por el motor; si inventa un número se
-  descarta y se usa la explicación técnica.
+  aparecen en los datos enviados por el motor y no habla de números de
+  casilla ni porcentajes; si no, queda el consejo del motor.
 * ``clean_chat``: recorta y limpia mensajes de chat.
-* ``check_chat``: respuesta de un Bot sin cifras ajenas al contexto.
 """
 from __future__ import annotations
 
@@ -18,6 +17,7 @@ _SPACES = re.compile(r"\s+")
 _SENTENCE_END = re.compile(r"(?<=[.!?…])\s+")
 _CONTROL = re.compile(r"[\x00-\x08\x0b-\x1f\x7f]")
 _URL = re.compile(r"https?://\S+|www\.\S+", re.I)
+_SQUARE = re.compile(r"casilla\s*(?:n[.º°o]*\s*)?\d|%", re.I)  # casillas o porcentajes
 
 
 def _norm(number: str) -> str:
@@ -43,10 +43,12 @@ def clean_text(text: str, max_chars: int = 320, max_sentences: int = 2) -> str:
 def check_explanation(text: str, facts: dict) -> str | None:
     """Explicación limpia o ``None`` si es vacía o trae cifras ajenas."""
     clean = clean_text(text)
-    if len(clean) < 12:
+    if len(clean) < 12 or _SQUARE.search(clean):
         return None
     allowed = numbers_in(json.dumps(facts, ensure_ascii=False))
-    if not numbers_in(clean) <= allowed:
+    used = numbers_in(clean)
+    tokens = {str(m["ficha"]) for m in facts.get("fichas_y_dados", [])}
+    if not used <= allowed or not tokens <= used:   # inventa o omite fichas
         return None
     return clean
 
@@ -56,11 +58,3 @@ def clean_chat(text: str, max_chars: int = 200) -> str | None:
     clean = clean_text(_URL.sub("", str(text or "")), max_chars, 3)
     return clean or None
 
-
-def check_chat(text: str, context: dict, max_chars: int = 200) -> str | None:
-    """Respuesta de chat limpia o ``None`` si inventa cifras (p. ej. «89 %»)."""
-    clean = clean_chat(text, max_chars)
-    if not clean:
-        return None
-    allowed = numbers_in(json.dumps(context, ensure_ascii=False))
-    return clean if numbers_in(clean) <= allowed else None

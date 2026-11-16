@@ -14,7 +14,7 @@ services:
       # Blueprint; con ella las estadísticas y cuentas nunca se borran.
       - key: DATABASE_URL
         sync: false
-      # IA generativa opcional (explicaciones y chat de Bots). Sin clave se
+      # IA generativa opcional (consejo del recomendador). Sin clave se
       # usan los textos del motor. Se configuran como secretos en Render.
       - key: GEMINI_API_KEY
         sync: false
