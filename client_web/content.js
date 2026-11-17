@@ -36,8 +36,7 @@ const Content = {
         si hay empate, solo los empatados vuelven a lanzar. Después el turno rota hacia la derecha.</p></section>
     <section><h3>🔓 Salir de la Cárcel</h3><ul>
       <li>Con <b>todas</b> tus fichas disponibles en la Cárcel tienes <b>3 oportunidades</b> por turno para sacar pares (1-1, 2-2 … 6-6).</li>
-      <li><b>Primera salida de la partida:</b> cualquier par saca tus <b>4 fichas</b> a tu Salida.</li>
-      <li><b>Salidas posteriores</b> (tras una captura): con 1-1 o 6-6 salen todas las que tengas presas; con 2-2, 3-3, 4-4 o 5-5 salen máximo 2.</li>
+      <li>Durante toda la partida (también la primera salida): con <b>1-1 o 6-6</b> salen todas las fichas que tengas en la Cárcel; con <b>2-2, 3-3, 4-4 o 5-5</b> salen máximo 2.</li>
       <li>La salida es automática y consume ese par: conservas el turno y lanzas de nuevo para mover.</li>
       <li>Si tienes al menos una ficha en el recorrido, tu turno es un solo lanzamiento normal.</li></ul></section>
     <section><h3>♟️ Mover</h3><ul>
@@ -51,7 +50,7 @@ const Content = {
     <section><h3>💥 Capturas y protección</h3><ul>
       <li>Si tu ficha termina su movimiento en una casilla ocupada por una ficha rival, la envías a su <b>Cárcel</b>.</li>
       <li>No hay captura en los <b>Seguros</b>, en las <b>Salidas</b> ni dentro del <b>pasillo de color</b> de cada jugador.</li>
-      <li>Si capturas con el primer dado, puedes usar el otro dado con esa misma ficha o con otra.</li></ul></section>
+      <li>Si capturas usando un solo dado, esa ficha <b>se queda</b> en la casilla de la captura: el otro dado debes usarlo con otra ficha (si ninguna puede, se pierde).</li></ul></section>
     <section><h3>🧠 Recomendador IA</h3>
       <p>En tu turno aparece la tarjeta «Recomendación» con la jugada sugerida, por qué conviene y su nivel de riesgo.
         Una línea punteada la señala en el tablero y el botón «Aplicar jugada» la ejecuta por ti. Es solo un consejo: tú decides.</p></section>

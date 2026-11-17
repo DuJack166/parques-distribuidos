@@ -89,6 +89,7 @@ const Account = {
     this.store(this.stored);
     $("profile-name").textContent = p.username;
     for (const id of ["reg-user", "reg-pass", "reg-pass2", "login-user", "login-pass"]) $(id).value = "";
+    Account.clearCode();   // el código de otra cuenta no queda escrito
     for (const id of ["reg-user-hint", "reg-pass-hint", "reg-pass2-hint"]) Account.hint(id, "");
     $("reg-error").textContent = $("login-error").textContent = "";
     Account.validateRegister(); Account.validateLogin();
@@ -116,9 +117,13 @@ const Account = {
     App.send("AUTH_LOGOUT", {token: this.stored ? this.stored.token : ""});
     this.wipe();
     S.authed = false; S.myUser = "";
-    App.resetLocal();
+    App.resetLocal(); Chat.reset(); Vote.update(null);
+    Account.clearCode();
     Nav.go("landing");
   },
+
+  /** Vacía el código de sala privada (cada cuenta debe escribirlo de nuevo). */
+  clearCode() { $("join-code").value = ""; Rooms.onCodeInput(); },
 
   /** Botón del ojo: muestra u oculta la contraseña de su campo. */
   toggleEye(btn) {

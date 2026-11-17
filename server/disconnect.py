@@ -38,6 +38,8 @@ class DisconnectMixin:
                 if humans == 0:
                     self.bots.clear()   # sala sin humanos: los Bots se van
                 self._bcast_lobby()
+                if not session.get("bot"):
+                    self._vote_check()  # recalcula la mayoría (o la cancela)
                 return
             self._bcast(make_msg("PLAYER_LEFT", {"username": user,
                                                  "color": color}))

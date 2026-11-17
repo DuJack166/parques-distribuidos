@@ -71,16 +71,11 @@ def compute_destination(color: str, origin: int, dice_value: int) -> int | None:
     return (origin + dice_value) % COMMON_TRACK
 
 
-def jail_release_count(jailed: int, pair_value: int,
-                       first_exit_done: bool) -> int:
-    """Fichas que salen obligatoriamente de la cárcel con un par.
-
-    Primera salida de la partida: cualquier par saca todas.  Después
-    (tras capturas): 1-1 y 6-6 sacan todas; 2-2…5-5 sacan máximo 2.
-    """
-    if not first_exit_done or pair_value in (1, 6):
-        return jailed
-    return min(2, jailed)
+def jail_release_count(jailed: int, pair_value: int) -> int:
+    """Fichas que salen obligatoriamente de la cárcel con un par (toda la
+    partida, también la primera salida): 1-1 y 6-6 sacan todas; 2-2…5-5
+    sacan máximo 2."""
+    return jailed if pair_value in (1, 6) else min(2, jailed)
 
 
 def is_protected(color: str, position: int) -> bool:

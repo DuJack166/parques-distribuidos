@@ -65,10 +65,10 @@ class TestAutoPlayWithoutRolling:
 
     def test_pair_releases_from_jail_and_rolls_again(self, duo):
         srv, a, b = duo
-        with patch.object(srv, "_roll_dice", side_effect=[(3, 3), (2, 5)]):
+        with patch.object(srv, "_roll_dice", side_effect=[(6, 6), (2, 5)]):
             _fire(srv)
         rolls = [r["payload"] for r in msgs(b, "DICE_RESULT")]
-        assert [r["dice"] for r in rolls] == [[3, 3], [2, 5]]
+        assert [r["dice"] for r in rolls] == [[6, 6], [2, 5]]
         assert rolls[0]["jail_consumed"] and rolls[0]["jail_result"]["released_count"] == 4
         assert _steps(b) == 7
         assert JAIL not in srv.engine.get_positions("red")

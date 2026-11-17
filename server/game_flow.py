@@ -7,9 +7,7 @@ dentro de :meth:`_turn_action`, que adquiere el ``threading.Semaphore``
 del ``TurnManager``: solo el jugador activo juega y los demás quedan
 bloqueados.  La validación la hace siempre ``BoardEngine``.
 
-``DICE_RESULT`` / ``MOVE_OK`` solo llevan avisos públicos (cárcel,
-coronación, sin jugadas); la jugada sugerida se calcula aparte y llega
-en privado al jugador en turno (``recommend_flow``).
+La jugada sugerida llega en privado al jugador en turno (``recommend_flow``).
 """
 from __future__ import annotations
 
@@ -117,7 +115,6 @@ class GameFlowMixin:
 
         # Cárcel (SPEC §3): con 0 fichas en juego hay 3 intentos; con
         # pares y fichas encarceladas la salida es obligatoria.
-        first_exit = not self.engine.first_exit_done(color)
         if self.engine.none_on_board(color):
             jail = self.engine.attempt_jail_exit(color, dice)
         elif is_pair and self.engine.jail_count(color):
@@ -143,9 +140,7 @@ class GameFlowMixin:
             if jail["released"]:
                 out["jail_consumed"] = True
                 pair = f"{dice[0]}-{dice[1]}"
-                why = ("primera salida: cualquier par saca las 4" if first_exit
-                       else "todas" if dice[0] in (1, 6)
-                       else f"máximo 2 con {pair}")
+                why = "todas" if dice[0] in (1, 6) else f"máximo 2 con {pair}"
                 msg = (f"¡Pares {pair}! Salen obligatoriamente "
                        f"{jail['released_count']} ficha(s) a la Salida "
                        f"({why}). Lanza de nuevo para mover.")
@@ -196,8 +191,11 @@ class GameFlowMixin:
         used_all = both and dv == remaining[0] + remaining[1]
         if not used_all and dv not in remaining:
             return self._fail(session, "Valor de dado no disponible")
-        # Cada dado puede usarse por separado, incluso sobre la ficha que
-        # acaba de capturar con el dado anterior (SPEC §3).
+        # Cada dado se juega por separado, pero la ficha que capturó con
+        # un dado se queda: el otro dado va a otra ficha (SPEC §3).
+        if self.engine.locked_token(color) == idx:
+            return self._fail(session, "Esa ficha capturó con un dado: usa "
+                              "el otro dado con otra ficha")
         res = self.engine.move_token(color, idx, origin, dest, dv)
         if not res["valid"]:
             return self._fail(session, "Movimiento inválido")
@@ -206,6 +204,8 @@ class GameFlowMixin:
             remaining.clear()
         else:
             remaining.remove(dv)
+        if res["captured"] and remaining:
+            self.engine.lock_token(color, idx)
         discarded = None
         if remaining and not self._can_move(color, remaining):
             discarded = remaining.pop()  # dado sobrante sin jugada legal
@@ -218,6 +218,7 @@ class GameFlowMixin:
             "positions": self.engine.get_all_positions(),
             "captured": res["captured"], "remaining_dice": list(remaining),
             "discarded_die": discarded, "recommendation": None,
+            "locked_token": self.engine.locked_token(color) if remaining else None,
             "extra_roll": pair_again, "turn_over": not remaining and not pair_again}))
         self._schedule_recommendation(session, color)
         if won:

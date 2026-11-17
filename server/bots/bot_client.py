@@ -42,7 +42,7 @@ class BotClient(BotSocket):
         self.delay = (float(os.getenv("BOT_DELAY_MS", "900"))
                       if delay_ms is None else delay_ms) / 1000.0
         self.positions: dict[str, list[int]] = {}
-        self.order, self.exited = [], set()
+        self.order, self.locked = [], None    # locked: ficha que capturó
         self.names: dict[str, str] = {}       # color → nombre
         self.turn = ""
         self.dice: tuple[int, int] = (0, 0)
@@ -65,20 +65,19 @@ class BotClient(BotSocket):
         return self.turn == self.color
 
     def _state(self):   # solo información pública recibida por la red
-        return make_state(self.positions, self.order, self.exited)
+        frozen = None if self.locked is None else (self.color, self.locked)
+        return make_state(self.positions, self.order, frozen)
 
     def _set_positions(self, positions: dict | None) -> None:
         if positions:
             self.positions = {c: list(p) for c, p in positions.items()}
-            self.exited |= {c for c, p in self.positions.items()
-                            if any(x != -1 for x in p)}
 
     def _play_next(self) -> None:
         """Envía la siguiente jugada del plan (o lo recalcula)."""
         mine = self.positions.get(self.color, [])
         nxt = self.plan[0] if self.plan else None
         ok = nxt is not None and nxt.token < len(mine) \
-            and mine[nxt.token] == nxt.origin \
+            and mine[nxt.token] == nxt.origin and nxt.token != self.locked \
             and (nxt.die in self.remaining or nxt.die == sum(self.remaining))
         if not ok:
             plan = self.policy.choose(self._state(), self.color, self.dice,
@@ -146,6 +145,7 @@ class BotClient(BotSocket):
             return
         self.dice = tuple(p.get("dice") or (0, 0))
         self.remaining, self.plan = list(p.get("remaining_dice") or []), []
+        self.locked = None
         if p.get("crown_reward"):
             idx = self.policy.choose_crown(self._state(), self.color,
                                            p.get("crownable") or [0])
@@ -163,6 +163,7 @@ class BotClient(BotSocket):
         if p.get("color") != self.color or p.get("auto"):
             return
         self.remaining = list(p.get("remaining_dice") or [])
+        self.locked = p.get("locked_token")
         if self.remaining:
             self._play_next()
         elif p.get("extra_roll"):

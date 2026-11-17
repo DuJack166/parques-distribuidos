@@ -94,16 +94,14 @@ class TestJailAttemptsLeft:
 # ═══════════════════════════════════════════════════════════════════
 
 class TestJailExitReleasesAll:
-    """Primera salida: cualquier par saca las 4.  Tras capturas: 1-1 y
-    6-6 sacan todas; 2-2 a 5-5 sacan máximo 2."""
+    """En toda la partida: 1-1 y 6-6 sacan todas; 2-2 a 5-5 máximo 2."""
 
-    @pytest.mark.parametrize("pair", [(n, n) for n in range(1, 7)])
-    def test_first_exit_any_pair_releases_all_four(self, engine, pair):
+    @pytest.mark.parametrize("pair,n", [((1, 1), 4), ((6, 6), 4), ((2, 2), 2),
+                                        ((3, 3), 2), ((4, 4), 2), ((5, 5), 2)])
+    def test_first_exit_follows_the_same_rule(self, engine, pair, n):
         result = engine.attempt_jail_exit("red", pair)
-        assert result["released"] is True
-        assert result["released_count"] == 4
-        assert all(p == EXITS["red"] for p in engine.get_positions("red"))
-        assert engine.first_exit_done("red")
+        assert result["released"] is True and result["released_count"] == n
+        assert engine.get_positions("red") == [EXITS["red"]] * n + [JAIL] * (4 - n)
 
     @pytest.mark.parametrize("pair", [(2, 2), (3, 3), (4, 4), (5, 5)])
     def test_after_captures_middle_pairs_release_only_two(self, engine, pair):

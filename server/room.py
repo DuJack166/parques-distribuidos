@@ -9,7 +9,7 @@ partidas corren a la vez sin compartir estado.
 
 Las reglas viven en los mixins (``lobby``, ``game_setup``, ``game_flow``,
 ``initial_roll``, ``turn_timer``, ``disconnect``, ``chat``,
-``recommend_flow``); aquí solo están el estado, el envío y el despacho.
+``recommend_flow``, ``bot_vote``); aquí solo están el estado, el envío y el despacho.
 """
 from __future__ import annotations
 
@@ -17,6 +17,7 @@ import os
 import threading
 
 from server.board_engine import BoardEngine
+from server.bot_vote import BotVoteMixin
 from server.bots.bot_manager import BotManager
 from server.chat import ChatMixin
 from server.disconnect import DisconnectMixin
@@ -44,7 +45,7 @@ def open_stats() -> StatsDB:
 
 class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
                DisconnectMixin, ChatMixin, RecommendMixin, TurnTimerMixin,
-               StatsMixin):
+               BotVoteMixin, StatsMixin):
     """Sala con una partida.  ``kind`` ∈ ``public``, ``private``, ``bots``."""
 
     def __init__(self, room_id: str = "sala", kind: str = "private",
@@ -74,6 +75,7 @@ class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
         self._in_action = False
         self._defer_turn_start = False
         self._init_chat()
+        self._init_vote()               # votación de Bots (salas públicas)
         self._init_turn_timer()         # 1:30 por turno (TURN_TIMEOUT_S)
         self._init_ai(llm)              # recomendador + IA generativa
         self.bots = BotManager(self)    # Bots: clientes TCP de este servidor
@@ -126,6 +128,8 @@ class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
             "CHAT_SEND": lambda: self._on_chat(session, p),
             "BOT_ADD": lambda: self._on_bot_add(session, p),
             "BOT_REMOVE": lambda: self._on_bot_remove(session, p),
+            "BOT_VOTE_START": lambda: self._on_vote_start(session, p),
+            "BOT_VOTE_CAST": lambda: self._on_vote_cast(session, p),
         }
         handler = handlers.get(t)
         if handler:

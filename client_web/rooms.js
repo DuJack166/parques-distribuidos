@@ -58,6 +58,9 @@ const Rooms = {
     $("sala-count").textContent = `${count}/4`;
     $("room-code-box").hidden = !room.code;
     $("room-code").textContent = room.code || "";
+    const pub = room.kind === "public";        // chat a la derecha (pre-sala pública)
+    $("view-room").classList.toggle("with-chat", pub);
+    $("room-chat").hidden = !pub;
     const owner = {};
     (st.players || []).forEach(p => { owner[p.color] = p.username; });
     $("color-grid").innerHTML = ROOM_COLORS.map(c => {
@@ -70,13 +73,14 @@ const Rooms = {
     const list = (st.players || []).map(p => `<li>${dot(p.color)}<b>${esc(p.username)}</b>
       ${p.bot ? `<span class="botchip">🤖 ${BOT_LEVEL[p.bot] || p.bot}</span>` : ""}
       <span class="muted">${COLOR_ES[p.color]}</span>${p.username === S.myUser ? '<span class="you">tú</span>' : ""}
-      ${p.bot ? `<button class="ghost small bot-x" data-bot-remove="${p.color}" title="Quitar Bot">✕</button>` : ""}</li>`);
+      ${p.bot && room.bots_allowed ? `<button class="ghost small bot-x" data-bot-remove="${p.color}" title="Quitar Bot">✕</button>` : ""}</li>`);
     // Siempre 4 filas (ocupadas o libres): los botones no se mueven al entrar alguien
     $("player-list").innerHTML = list.concat(
       Array(Math.max(0, 4 - list.length)).fill('<li class="empty">Puesto libre</li>')).join("");
     UI.setOff($("btn-start"), count < 2);
     $("sala-hint").textContent = count >= 2 ? "¡Listos! Cualquier jugador puede iniciar la partida"
       : room.bots_allowed ? "Añade al menos 1 Bot para iniciar"
+      : pub ? "Se necesitan mínimo 2 jugadores para iniciar (o votad por un Bot)"
       : "Se necesitan mínimo 2 jugadores para iniciar";
     Bots.render(st);
   },

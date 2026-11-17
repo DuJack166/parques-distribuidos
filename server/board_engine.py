@@ -35,7 +35,7 @@ class BoardEngine:
         self._positions: dict[str, list[int]] = {}   # color → 4 posiciones
         self._pairs_count: dict[str, int] = {}       # pares seguidos en turno
         self._jail_attempts: dict[str, int] = {}     # intentos de cárcel
-        self._first_exit_done: dict[str, bool] = {}  # ¿ya salió la 1.ª vez?
+        self._locked: dict[str, int] = {}            # ficha que capturó con un dado
         self.MAX_JAIL_ATTEMPTS: int = 3
 
     # ── Registro de jugadores ───────────────────────────────────────
@@ -47,14 +47,13 @@ class BoardEngine:
         self._positions[color] = [JAIL] * _TOKENS_PER_PLAYER
         self._pairs_count[color] = 0
         self._jail_attempts[color] = 0
-        self._first_exit_done[color] = False
 
     def remove_player(self, color: str) -> None:
         """Elimina un jugador (desconexión); sus fichas salen del tablero."""
         self._positions.pop(color, None)
         self._pairs_count.pop(color, None)
         self._jail_attempts.pop(color, None)
-        self._first_exit_done.pop(color, None)
+        self._locked.pop(color, None)
 
     # ── Consulta de estado ──────────────────────────────────────────
 
@@ -97,6 +96,7 @@ class BoardEngine:
         if color in self._positions:
             self._pairs_count[color] = 0
             self._jail_attempts[color] = 0
+        self._locked.pop(color, None)
 
     def get_jail_attempts_left(self, color: str) -> int:
         """Devuelve cuántos intentos de salida de cárcel le quedan."""
@@ -111,14 +111,12 @@ class BoardEngine:
     def jail_release_count(self, color: str, dice: tuple[int, int]) -> int:
         """Fichas que salen **obligatoriamente** con este tiro (solo pares).
 
-        * Primera salida de la partida: cualquier par saca las 4.
-        * Tras capturas: 1-1 y 6-6 sacan todas las encarceladas;
-          2-2, 3-3, 4-4 y 5-5 sacan máximo 2.
+        1-1 y 6-6 sacan todas las encarceladas; 2-2, 3-3, 4-4 y 5-5
+        sacan máximo 2 (igual en toda la partida).
         """
         if dice[0] != dice[1]:
             return 0
-        return jail_release_count(self.jail_count(color), dice[0],
-                                  self._first_exit_done.get(color, False))
+        return jail_release_count(self.jail_count(color), dice[0])
 
     def release_from_jail(self, color: str, dice: tuple[int, int]) -> list[int]:
         """Saca a la Salida las fichas que exige :meth:`jail_release_count`
@@ -129,13 +127,17 @@ class BoardEngine:
                     if p == JAIL][:n]
         for i in released:
             self._positions[color][i] = _EXITS[color]
-        if released:
-            self._first_exit_done[color] = True
         return released
 
-    def first_exit_done(self, color: str) -> bool:
-        """¿El jugador ya hizo su primera salida de la cárcel?"""
-        return self._first_exit_done.get(color, False)
+    # ── Ficha que capturó con un solo dado (SPEC §3) ────────────────
+
+    def lock_token(self, color: str, token_index: int) -> None:
+        """La ficha que capturó usando un solo dado se queda en la casilla
+        de la captura: el dado restante debe jugarse con otra ficha."""
+        self._locked[color] = token_index
+
+    def locked_token(self, color: str) -> int | None:
+        return self._locked.get(color)
 
     def attempt_jail_exit(self, color: str, dice: tuple[int, int]) -> dict:
         """Tiro con todas las fichas disponibles en la cárcel (3 intentos).
@@ -168,6 +170,7 @@ class BoardEngine:
         Returns ``extra_roll`` (el par da otro tiro) y ``crown_reward``
         (3 pares seguidos → puede coronar una ficha).
         """
+        self._locked.pop(color, None)          # dados nuevos: sin bloqueo
         if dice[0] != dice[1]:
             self._pairs_count[color] = 0
             return {"extra_roll": False, "crown_reward": False}
@@ -202,7 +205,8 @@ class BoardEngine:
         """
         if not 0 <= token_index < _TOKENS_PER_PLAYER:
             return {"valid": False, "captured": False}
-        if self._positions[color][token_index] != origin:
+        if self._positions[color][token_index] != origin \
+                or self._locked.get(color) == token_index:
             return {"valid": False, "captured": False}
 
         expected = compute_destination(color, origin, dice_value)
@@ -217,13 +221,8 @@ class BoardEngine:
 
     def force_position(self, color: str, token_index: int,
                        position: int) -> None:
-        """Coloca una ficha en una posición arbitraria (uso en tests).
-
-        Poner una ficha fuera de la cárcel simula que el jugador ya hizo
-        su primera salida (las siguientes siguen la regla tras captura)."""
+        """Coloca una ficha en una posición arbitraria (uso en tests)."""
         self._positions[color][token_index] = position
-        if position != JAIL:
-            self._first_exit_done[color] = True
 
     # ── Lógica interna de captura ───────────────────────────────────
 

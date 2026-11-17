@@ -79,6 +79,19 @@
   padding: 10px 12px; border-radius: 10px; background: rgba(250,204,21,.1); border: 1px dashed var(--gold); }
 .code-box b { margin-left: 6px; font: 800 20px ui-monospace, Menlo, monospace; letter-spacing: 4px; color: var(--gold); }
 
+/* Pre-sala pública: chat a la derecha (debajo en pantallas angostas) */
+#view-room.with-chat { max-width: 1040px; display: grid; gap: 16px; align-items: start;
+  grid-template-columns: minmax(0, 620px) minmax(260px, 1fr); }
+.room-chat { display: flex; flex-direction: column; padding: 18px; position: sticky; top: 64px; }
+.room-chat .chat-log { height: min(52vh, 420px); padding: 8px 10px; background: var(--bg);
+  border: 1px solid var(--line); border-radius: 10px; }
+.vote-text { margin-bottom: 8px; font-size: 13px; line-height: 1.45; }
+.vote-box .sel { outline: 2px solid var(--accent); outline-offset: 1px; }
+@media (max-width: 860px) {
+  #view-room.with-chat { grid-template-columns: minmax(0, 1fr); max-width: 640px; }
+  .room-chat { position: static; } .room-chat .chat-log { height: 220px; }
+}
+
 /* ── Instrucciones ─────────────────────────────────────────────── */
 .rules { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 12px; }
 .rules section { padding: 16px 18px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }

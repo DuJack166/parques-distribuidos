@@ -62,7 +62,7 @@ def evaluate_moves(engine: BoardEngine, color: str, dice: tuple[int, int],
     """Jugadas legales sueltas, ordenadas por categoría y avance."""
     out: list[Move] = []
     for idx, origin in enumerate(engine.get_positions(color)):
-        if origin in (GOAL, JAIL):
+        if origin in (GOAL, JAIL) or engine.locked_token(color) == idx:
             continue
         for dv in _usable_values(dice, remaining):
             dest = compute_destination(color, origin, dv)

@@ -94,7 +94,7 @@ class TestPublicRooms:
     def test_bots_are_not_allowed_in_public_rooms(self, hub):
         s = enter(hub, "Ana")
         send(hub, s, "BOT_ADD", {"color": "green", "difficulty": "normal"})
-        assert "Jugar con Bots" in last(s, "ERROR")["reason"]
+        assert "votación" in last(s, "ERROR")["reason"]
 
 
 class TestPrivateRooms:

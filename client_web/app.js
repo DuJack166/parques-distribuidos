@@ -107,7 +107,7 @@ const App = {
         return;
       }
       S.initialPhase = false;
-      S.playing = true; S.currentTurn = p.color; S.remaining = []; S.turnOver = false;
+      S.playing = true; S.currentTurn = p.color; S.remaining = []; S.turnOver = false; S.locked = null;
       S.rollInFlight = false; S.pendingCrown = false; S.crownable = []; S.lastDice = null;
       S.turnDeadline = p.turn_seconds ? Date.now() + p.turn_seconds * 1000 : 0;
       S.jailAttempts = (S.positions[p.color] || []).every(v => v === JAIL || v === GOAL)
@@ -121,7 +121,7 @@ const App = {
       S.lastDice = p.dice; S.rollInFlight = false;
       const mine = p.color === S.myColor;
       if (mine) {
-        S.remaining = p.remaining_dice || [];
+        S.remaining = p.remaining_dice || []; S.locked = null;
         S.turnOver = !!p.turn_over;
         S.pendingCrown = !!p.crown_reward; S.crownable = p.crownable || [];
         const jr = p.jail_result;
@@ -143,8 +143,10 @@ const App = {
       S.positions = p.positions || S.positions;
       if (p.color === S.myColor) {
         S.remaining = p.remaining_dice || [];
+        S.locked = p.locked_token ?? null;    // capturó con un dado: se queda
         S.turnOver = !!p.turn_over;
         UI.recommendation(p.recommendation);
+        if (S.locked !== null && !p.auto) UI.toast(`¡Capturaste! Esa ficha se queda: usa el ${S.remaining[0]} con otra ficha`, "ok");
         if (p.discarded_die) UI.toast(`El dado ${p.discarded_die} no tiene jugada legal y se descarta`, "warn");
         if (p.extra_roll && !p.auto) UI.toast("¡Pares! Lanza de nuevo", "ok");
       }

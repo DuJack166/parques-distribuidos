@@ -171,9 +171,9 @@ kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(25
 .chip.risky { color: #fde68a; border-color: rgba(245,158,11,.6); }
 .chip.hit { color: #fecaca; border-color: rgba(239,68,68,.6); }
 #rec-source { flex: 1; } #rec-risk:empty { display: none; }
-#chat-log { list-style: none; height: 150px; overflow-y: auto; margin-bottom: 8px; font-size: 12.5px; }
-#chat-log li { padding: 3px 0; overflow-wrap: anywhere; } #chat-log li b { margin-right: 2px; }
-#chat-log li.bot b { color: #c4b5fd; } #chat-log li.me b { color: var(--accent); }
+#chat-log, .chat-log { list-style: none; height: 150px; overflow-y: auto; margin-bottom: 8px; font-size: 12.5px; }
+#chat-log li, .chat-log li { padding: 3px 0; overflow-wrap: anywhere; } #chat-log li b, .chat-log li b { margin-right: 2px; }
+#chat-log li.bot b, .chat-log li.bot b { color: #c4b5fd; } #chat-log li.me b, .chat-log li.me b { color: var(--accent); }
 .chat-form { display: flex; gap: 6px; }
 .chat-form input { flex: 1; min-width: 0; padding: 8px 10px; font: inherit; color: var(--text);
   background: var(--bg); border: 2px solid var(--line); border-radius: 10px; outline: none; }

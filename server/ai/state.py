@@ -3,16 +3,17 @@
 """Simulación pura de las reglas del servidor para la búsqueda.
 
 ``GameState`` guarda solo información **pública**: posiciones, orden de
-turnos y qué colores ya hicieron su primera salida.  ``turn_plans``
+turnos y la ficha que capturó con un solo dado (``frozen``).  ``turn_plans``
 enumera los planes completos de un tiro tal como los acepta
 ``game_flow._do_move``: la suma en una ficha, o cada dado por separado
 (en cualquier orden, con la misma ficha u otra); un dado sin jugada
 legal se descarta.  Las capturas ocurren al **terminar** un movimiento
-en una casilla común no protegida.
+en una casilla común no protegida; si se capturó con un solo dado, esa
+ficha no puede usar el dado restante (SPEC §3).
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace as _with
 from typing import NamedTuple
 
 from server.board_rules import (_ALL_SAFE, _EXITS, COMMON_TRACK, GOAL, JAIL,
@@ -30,19 +31,18 @@ class Move(NamedTuple):
 
 @dataclass(frozen=True)
 class GameState:
-    """Posiciones por color (en orden de turno) e historial de salidas."""
+    """Posiciones por color (en orden de turno) y ficha bloqueada."""
     order: tuple[str, ...]
     tokens: tuple[tuple[int, ...], ...]
-    exited: frozenset = frozenset()
+    frozen: tuple | None = None    # (color, ficha) que capturó con un dado
 
     def of(self, color: str) -> tuple[int, ...]:
         return self.tokens[self.order.index(color)]
 
-    def replace(self, changes: dict[str, tuple[int, ...]],
-                exited: frozenset | None = None) -> "GameState":
+    def replace(self, changes: dict[str, tuple[int, ...]]) -> "GameState":
+        """Nuevo estado con *changes* (sin ficha bloqueada)."""
         tokens = tuple(changes.get(c, t) for c, t in zip(self.order, self.tokens))
-        return GameState(self.order, tokens,
-                         self.exited if exited is None else exited)
+        return GameState(self.order, tokens)
 
     def rivals_after(self, color: str) -> tuple[str, ...]:
         """Rivales en el orden en que jugarán después de *color*."""
@@ -66,24 +66,22 @@ class Plan:
 
 
 def make_state(positions: dict[str, list[int]], order=None,
-               exited=None) -> GameState:
+               frozen=None) -> GameState:
     """Construye el estado desde ``{color: [p0..p3]}`` (mensajes públicos).
 
-    *exited*: colores que ya hicieron su primera salida; por defecto,
-    los que tienen alguna ficha fuera de la cárcel.
+    *frozen*: ``(color, ficha)`` que capturó con un dado (``MOVE_OK.locked_token``).
     """
     seq = [c for c in (order or VALID_COLORS) if c in positions]
     seq += [c for c in positions if c not in seq]
-    done = set(exited or ()) | {c for c in seq
-                                if any(p != JAIL for p in positions[c])}
     return GameState(tuple(seq), tuple(tuple(positions[c]) for c in seq),
-                     frozenset(done))
+                     tuple(frozen) if frozen else None)
 
 
 def from_engine(engine, order=None) -> GameState:
     pos = engine.get_all_positions()
-    return make_state(pos, order,
-                      [c for c in pos if engine.first_exit_done(c)])
+    frozen = next(((c, engine.locked_token(c)) for c in pos
+                   if engine.locked_token(c) is not None), None)
+    return make_state(pos, order, frozen)
 
 
 def none_on_board(tokens) -> bool:
@@ -102,7 +100,7 @@ def legal_moves(state: GameState, color: str, values) -> list[tuple[int, int, in
     """``[(ficha, valor, destino)]`` legales para cada valor de dado."""
     out = []
     for idx, origin in enumerate(state.of(color)):
-        if origin in (JAIL, GOAL):
+        if origin in (JAIL, GOAL) or state.frozen == (color, idx):
             continue
         for dv in values:
             dest = compute_destination(color, origin, dv)
@@ -142,6 +140,7 @@ def turn_plans(state: GameState, color: str, dice,
     plans: dict[tuple, Plan] = {}
 
     def keep(moves, st, discarded=None) -> None:
+        st = GameState(st.order, st.tokens)        # el bloqueo dura un tiro
         plans.setdefault(st.tokens, Plan(tuple(moves), st, discarded))
 
     if len(rem) == 2:
@@ -153,6 +152,8 @@ def turn_plans(state: GameState, color: str, dice,
                 keep([m1], s1)
                 continue
             other = rem[1] if dv == rem[0] else rem[0]
+            if m1.captured:     # capturó con un dado: esa ficha se queda
+                s1 = _with(s1, frozen=(color, idx))
             seconds = legal_moves(s1, color, [other])
             if not seconds:
                 keep([m1], s1, other)
@@ -169,14 +170,13 @@ def turn_plans(state: GameState, color: str, dice,
 def release(state: GameState, color: str, pair_value: int) -> tuple[GameState, int]:
     """Salida obligatoria de la cárcel con un par (regla del servidor)."""
     toks = list(state.of(color))
-    n = jail_release_count(toks.count(JAIL), pair_value, color in state.exited)
+    n = jail_release_count(toks.count(JAIL), pair_value)
     left = n
     for i, p in enumerate(toks):
         if p == JAIL and left:
             toks[i] = _EXITS[color]
             left -= 1
-    exited = state.exited | {color} if n else state.exited
-    return state.replace({color: tuple(toks)}, exited), n
+    return state.replace({color: tuple(toks)}), n
 
 
 def crown(state: GameState, color: str, token: int) -> GameState:

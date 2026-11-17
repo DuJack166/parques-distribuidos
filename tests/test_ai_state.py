@@ -6,8 +6,8 @@ import random
 
 import pytest
 
-from server.ai.state import (crown, from_engine, has_legal_move, make_state,
-                             none_on_board, release, turn_plans)
+from server.ai.state import (crown, from_engine, has_legal_move, legal_moves,
+                             make_state, none_on_board, release, turn_plans)
 from server.board_engine import BoardEngine
 from server.board_rules import _ALL_SAFE, _EXITS, GOAL, JAIL, VALID_COLORS
 
@@ -86,13 +86,13 @@ class TestDiceSplitting:
         assert (18, 30) in finals and (10, 38) in finals      # suma
         assert (15, 33) in finals and (13, 35) in finals      # un dado cada ficha
 
-    def test_capture_with_first_die_then_continue_with_same_token(self):
+    def test_capture_with_first_die_leaves_that_token_still(self):
         st = make_state({"red": [10, GOAL, GOAL, GOAL], "green": [13, 100, 100, 100]},
                         ["red", "green"])
         plans = turn_plans(st, "red", (5, 3))
         split = next(p for p in plans if p.captured)
-        assert [(m.origin, m.dest, m.die) for m in split.moves] == \
-            [(10, 13, 3), (13, 18, 5)]
+        assert [(m.origin, m.dest, m.die) for m in split.moves] == [(10, 13, 3)]
+        assert split.discarded == 5
         assert split.state.of("green")[0] == JAIL
         by_sum = next(p for p in plans if len(p.moves) == 1)
         assert by_sum.moves[0].die == 8 and not by_sum.captured   # la suma no captura al pasar
@@ -108,6 +108,18 @@ class TestDiceSplitting:
                         ["red", "green"])
         assert all(not p.captured for p in turn_plans(st, "red", (2, 4)))
 
+    def test_capturing_token_keeps_still_for_the_other_die(self):
+        st = make_state({"red": [10, 30, GOAL, GOAL], "green": [13, JAIL, JAIL, JAIL]},
+                        ["red", "green"])
+        plans = turn_plans(st, "red", (3, 5))
+        caps = [p for p in plans if p.captured and len(p.moves) == 2]
+        assert caps and all(p.moves[1].token == 1 for p in caps)
+        assert all(p.state.frozen is None for p in plans)
+        alone = make_state({"red": [10, GOAL, GOAL, GOAL], "green": [13, JAIL, JAIL, JAIL]},
+                           ["red", "green"])
+        cap = [p for p in turn_plans(alone, "red", (3, 5)) if p.captured]
+        assert [len(p.moves) for p in cap] == [1] and cap[0].discarded == 5
+
     def test_single_remaining_die(self):
         st = make_state({"red": [10, 30, GOAL, GOAL], "green": [JAIL] * 4},
                         ["red", "green"])
@@ -117,11 +129,11 @@ class TestDiceSplitting:
 
 
 class TestJailRuleAndState:
-    @pytest.mark.parametrize("pair", range(1, 7))
-    def test_first_exit_releases_all_four(self, pair):
+    @pytest.mark.parametrize("pair,count", [(1, 4), (6, 4), (2, 2), (5, 2)])
+    def test_first_exit_follows_the_same_rule(self, pair, count):
         st = make_state({"red": [JAIL] * 4, "green": [JAIL] * 4}, ["red", "green"])
         after, n = release(st, "red", pair)
-        assert n == 4 and after.of("red") == (0, 0, 0, 0) and "red" in after.exited
+        assert n == count and after.of("red").count(0) == count
 
     @pytest.mark.parametrize("pair,expected", [(1, 3), (6, 3), (2, 2), (5, 2)])
     def test_release_after_captures(self, pair, expected):
@@ -129,14 +141,14 @@ class TestJailRuleAndState:
                         ["red", "green"])
         assert release(st, "red", pair)[1] == expected
 
-    def test_from_engine_tracks_first_exit_and_order(self):
-        e = engine_from({"red": [JAIL] * 4, "green": [JAIL] * 4})
-        e.release_from_jail("green", (2, 2))
-        for i in range(4):
-            e.force_position("green", i, JAIL)       # capturadas después
+    def test_from_engine_tracks_order_and_locked_token(self):
+        e = engine_from({"red": [10, 30, GOAL, GOAL], "green": [JAIL] * 4})
+        assert from_engine(e).frozen is None
+        e.lock_token("red", 0)
         st = from_engine(e, ["green", "red"])
-        assert st.order == ("green", "red") and st.exited == frozenset({"green"})
+        assert st.order == ("green", "red") and st.frozen == ("red", 0)
         assert st.rivals_after("green") == ("red",)
+        assert {m[0] for m in legal_moves(st, "red", [5])} == {1}
 
     def test_helpers(self):
         assert none_on_board((JAIL, GOAL, JAIL, GOAL))

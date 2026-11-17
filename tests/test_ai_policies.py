@@ -86,10 +86,12 @@ class TestHard:
         assert plan.state.has_won("red")
 
     def test_splits_dice_when_it_is_better(self):
-        # con 5 y 3: capturar con el 3 y seguir vale más que mover 8 de largo
-        st = duel([10, GOAL, GOAL, GOAL], [13, 100, 100, 100])
+        # con 5 y 3: capturar con el 3 y jugar el 5 con OTRA ficha (la que
+        # capturó se queda) vale más que mover 8 de largo
+        st = duel([10, 30, GOAL, GOAL], [13, 100, 100, 100])
         plan = HardPolicy(200).choose(st, "red", (5, 3))
         assert plan.captured == ("green",) and len(plan.moves) == 2
+        assert plan.moves[1].token == 1
 
     def test_four_players_legal_and_within_time_budget(self):
         st = make_state(DENSE, ORDER)

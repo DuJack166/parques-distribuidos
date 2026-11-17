@@ -10,7 +10,8 @@
 * Nombres únicos en la sala sin distinguir mayúsculas (``TurnManager``).
 * Sala bloqueada mientras haya una partida en curso.
 * Bots: ``BOT_ADD`` / ``BOT_REMOVE`` (1 a 3, con dificultad) solo en las
-  salas que los admiten (``allow_bots``: «Jugar con Bots»).
+  salas que los admiten (``allow_bots``: «Jugar con Bots»); en las
+  públicas se añaden por votación (``bot_vote``).
 """
 from __future__ import annotations
 
@@ -46,7 +47,8 @@ class LobbyMixin:
 
     def info(self) -> dict:
         return {"id": self.room_id, "kind": self.kind, "name": self.name,
-                "code": self.code, "bots_allowed": self.allow_bots}
+                "code": self.code, "bots_allowed": self.allow_bots,
+                "bot_vote": self.kind == "public"}
 
     def summary(self) -> dict:
         """Fila del listado de salas (``ROOMS_STATE``)."""
@@ -67,7 +69,8 @@ class LobbyMixin:
                           for c in VALID_COLORS],
                 "started": self.game_started, "phase": self.phase,
                 "bots": sum(1 for p in players if p["bot"]),
-                "max_bots": MAX_BOTS, "min": 2, "max": 4}
+                "max_bots": MAX_BOTS, "min": 2, "max": 4,
+                "vote": self._vote_payload()}
 
     def _bcast_lobby(self) -> None:
         self._bcast(make_msg("LOBBY_STATE", self.lobby_state()))
@@ -127,6 +130,8 @@ class LobbyMixin:
             "username": user, "color": color,
             "player_count": self.turns.player_count()}))
         self._bcast_lobby()
+        if not ticket:
+            self._vote_check()          # cambia la mayoría necesaria
         log.info("%s: entra %s (%s)", self.name, user, color)
         return None
 
@@ -161,7 +166,9 @@ class LobbyMixin:
     def _on_bot_add(self, session: dict, p: dict) -> None:
         if session.get("bot"):
             return
-        error = "Los Bots solo se añaden en «Jugar con Bots»" \
+        error = "En las salas públicas los Bots se añaden por votación" \
+            if self.kind == "public" else \
+            "Los Bots solo se añaden en «Jugar con Bots» o votando en sala pública" \
             if not self.allow_bots else self.bots.add(
                 str(p.get("color", "")), str(p.get("difficulty", "normal")))
         if error:

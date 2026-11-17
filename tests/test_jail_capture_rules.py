@@ -5,12 +5,11 @@
 
 * 3 intentos solo con 0 fichas activas en el recorrido; con alguna ficha
   en juego (y otras capturadas en la cárcel) el turno es un tiro normal.
-* Presadas obligatorias.  Primera salida de la partida: cualquier par saca
-  las 4.  Tras capturas: 1-1 y 6-6 sacan todas las fichas encarceladas;
-  2-2 a 5-5 sacan máximo 2.  Después el jugador conserva el turno y lanza
-  de nuevo para mover.
-* Los dos dados se juegan por separado: capturar con el primero y seguir
-  con el segundo sobre la misma ficha (u otra).
+* Presadas obligatorias, igual en toda la partida (también la primera
+  salida): 1-1 y 6-6 sacan todas las fichas encarceladas; 2-2 a 5-5 sacan
+  máximo 2.  Después el jugador conserva el turno y lanza de nuevo.
+* Los dos dados se juegan por separado, pero la ficha que captura con un
+  dado se queda en esa casilla: el dado restante va a otra ficha.
 """
 from __future__ import annotations
 
@@ -37,21 +36,13 @@ def place(srv, color, positions) -> None:
 
 # ── Cantidad obligatoria de fichas que salen (motor) ────────────────
 
-@pytest.mark.parametrize("pair", [1, 2, 3, 4, 5, 6])
-def test_first_exit_any_pair_releases_all_four(pair):
+@pytest.mark.parametrize("pair,expected", [(1, [0, 1, 2, 3]), (6, [0, 1, 2, 3]),
+                                           (2, [0, 1]), (3, [0, 1]),
+                                           (4, [0, 1]), (5, [0, 1])])
+def test_first_exit_follows_the_same_rule(pair, expected):
     e = BoardEngine()
     e.add_player("red")
-    assert not e.first_exit_done("red")
-    assert e.release_from_jail("red", (pair, pair)) == [0, 1, 2, 3]
-    assert e.first_exit_done("red")
-
-
-def test_first_exit_flag_resets_with_new_game():
-    e = BoardEngine()
-    e.add_player("red")
-    e.release_from_jail("red", (2, 2))
-    e.add_player("red")                      # nueva partida: 4 en la cárcel
-    assert e.jail_release_count("red", (2, 2)) == 4
+    assert e.release_from_jail("red", (pair, pair)) == expected
 
 
 @pytest.mark.parametrize("jailed", [1, 2, 3, 4])
@@ -59,7 +50,6 @@ def test_first_exit_flag_resets_with_new_game():
 def test_release_count_after_captures(jailed, pair):
     e = BoardEngine()
     e.add_player("red")
-    e.release_from_jail("red", (1, 1))       # primera salida ya hecha
     for i in range(4):
         e.force_position("red", i, JAIL if i < jailed else 10 + i)
     expected = jailed if pair in (1, 6) else min(2, jailed)
@@ -107,12 +97,13 @@ class TestAttempts:
 # ── Presadas obligatorias en el servidor ────────────────────────────
 
 class TestMandatoryRelease:
-    @pytest.mark.parametrize("pair", [(n, n) for n in range(1, 7)])
-    def test_first_exit_of_the_game(self, duo, pair):  # noqa: F811
+    @pytest.mark.parametrize("pair,n", [((1, 1), 4), ((6, 6), 4), ((2, 2), 2),
+                                        ((3, 3), 2), ((4, 4), 2), ((5, 5), 2)])
+    def test_first_exit_of_the_game(self, duo, pair, n):  # noqa: F811
         srv, a, _ = duo
         res = roll(srv, a, pair)
-        assert res["jail_consumed"] and srv.engine.get_positions("red") == [0] * 4
-        assert res["jail_result"]["released_count"] == 4
+        assert res["jail_consumed"] and res["jail_result"]["released_count"] == n
+        assert srv.engine.get_positions("red") == [0] * n + [JAIL] * (4 - n)
         assert res["extra_roll"] and not res["turn_over"]
         assert res["remaining_dice"] == []            # no se mueve con ese par
 
@@ -121,7 +112,7 @@ class TestMandatoryRelease:
         ((2, 2), [0, 0, JAIL, JAIL]), ((5, 5), [0, 0, JAIL, JAIL])])
     def test_all_four_captured_after_first_exit(self, duo, pair, expected):  # noqa: F811
         srv, a, _ = duo
-        roll(srv, a, (3, 3))                          # primera salida: las 4
+        roll(srv, a, (6, 6))                          # primera salida: las 4
         place(srv, "red", [JAIL] * 4)                 # luego las capturan todas
         res = roll(srv, a, (1, 2))                    # vuelven los 3 intentos
         assert res["jail_result"]["attempts_left"] == 2
@@ -165,46 +156,77 @@ class TestMandatoryRelease:
         assert res["jail_result"] is None and res["remaining_dice"] == [3, 3]
 
 
-# ── Captura con el primer dado y continuación ───────────────────────
+# ── Captura con un dado: esa ficha se queda ─────────────────────────
 
-class TestCaptureThenContinue:
-    def test_capture_with_first_die_then_same_token(self, duo):  # noqa: F811
+def capture_with_3(srv, a, red):
+    place(srv, "red", red)
+    srv.engine.force_position("green", 0, 13)     # 13 no es seguro
+    roll(srv, a, (5, 3))
+    send(srv, a, "DRAG_MOVE", {"token_index": 0, "origin": 10,
+                               "destination": 13, "dice_value": 3})
+
+
+class TestCaptureLocksTheToken:
+    def test_capturing_token_cannot_use_the_other_die(self, duo):  # noqa: F811
         srv, a, b = duo
-        place(srv, "red", [10, GOAL, GOAL, GOAL])
-        srv.engine.force_position("green", 0, 13)     # 13 no es seguro
-        roll(srv, a, (5, 3))
-        send(srv, a, "DRAG_MOVE", {"token_index": 0, "origin": 10,
-                                   "destination": 13, "dice_value": 3})
+        capture_with_3(srv, a, [10, 30, GOAL, GOAL])
         ok = msgs(b, "MOVE_OK")[-1]["payload"]
         assert ok["captured"] and ok["positions"]["green"][0] == JAIL
-        assert ok["positions"]["red"][0] == 13 and ok["remaining_dice"] == [5]
+        assert ok["remaining_dice"] == [5] and ok["locked_token"] == 0
         rec = msgs(a, "RECOMMENDATION")[-1]["payload"]   # privada al jugador
-        assert rec["token_index"] == 0 and rec["origin"] == 13
-        assert not msgs(b, "RECOMMENDATION")
+        assert rec["token_index"] == 1 and not msgs(b, "RECOMMENDATION")
         send(srv, a, "DRAG_MOVE", {"token_index": 0, "origin": 13,
                                    "destination": 18, "dice_value": 5})
-        assert srv.engine.get_positions("red")[0] == 18
-        assert srv.turns.current_turn_color() == "green"
-
-    def test_remaining_die_can_go_to_another_token(self, duo):  # noqa: F811
-        srv, a, _ = duo
-        place(srv, "red", [10, 30, GOAL, GOAL])
-        srv.engine.force_position("green", 0, 13)
-        roll(srv, a, (5, 3))
-        send(srv, a, "DRAG_MOVE", {"token_index": 0, "origin": 10,
-                                   "destination": 13, "dice_value": 3})
+        assert "otra ficha" in msgs(a, "MOVE_FAIL")[-1]["payload"]["reason"]
+        assert srv.engine.get_positions("red")[0] == 13
         send(srv, a, "DRAG_MOVE", {"token_index": 1, "origin": 30,
                                    "destination": 35, "dice_value": 5})
         assert srv.engine.get_positions("red")[:2] == [13, 35]
-        assert not msgs(a, "MOVE_FAIL")
+        assert srv.turns.current_turn_color() == "green"
 
-    def test_advisor_offers_capturing_token_for_remaining_die(self):
+    def test_die_is_lost_if_no_other_token_can_move(self, duo):  # noqa: F811
+        srv, a, b = duo
+        capture_with_3(srv, a, [10, GOAL, GOAL, GOAL])
+        ok = msgs(b, "MOVE_OK")[-1]["payload"]
+        assert ok["discarded_die"] == 5 and ok["remaining_dice"] == []
+        assert ok["locked_token"] is None and ok["turn_over"]
+        assert srv.engine.get_positions("red")[0] == 13
+        assert srv.turns.current_turn_color() == "green"
+
+    def test_capture_with_the_sum_has_no_leftover(self, duo):  # noqa: F811
+        srv, a, b = duo
+        place(srv, "red", [10, 30, GOAL, GOAL])
+        srv.engine.force_position("green", 0, 18)
+        roll(srv, a, (5, 3))
+        send(srv, a, "DRAG_MOVE", {"token_index": 0, "origin": 10,
+                                   "destination": 18, "dice_value": 8})
+        ok = msgs(b, "MOVE_OK")[-1]["payload"]
+        assert ok["captured"] and ok["locked_token"] is None and ok["turn_over"]
+
+    def test_lock_ends_with_the_roll(self, duo):  # noqa: F811
+        srv, a, _ = duo
+        place(srv, "red", [10, 30, GOAL, GOAL])
+        srv.engine.force_position("green", 0, 13)
+        roll(srv, a, (3, 3))                          # par: vuelve a lanzar
+        send(srv, a, "DRAG_MOVE", {"token_index": 0, "origin": 10,
+                                   "destination": 13, "dice_value": 3})
+        send(srv, a, "DRAG_MOVE", {"token_index": 1, "origin": 30,
+                                   "destination": 33, "dice_value": 3})
+        assert srv.turns.current_turn_color() == "red"
+        roll(srv, a, (1, 2))
+        send(srv, a, "DRAG_MOVE", {"token_index": 0, "origin": 13,
+                                   "destination": 14, "dice_value": 1})
+        assert srv.engine.get_positions("red")[0] == 14
+
+    def test_advisor_skips_the_locked_token(self):
         e = BoardEngine()
         e.add_player("red")
         e.add_player("green")
         e.force_position("red", 0, 10)
+        e.force_position("red", 1, 30)
         e.force_position("green", 0, 13)
         assert e.move_token("red", 0, 10, 13, 3)["captured"]
+        e.lock_token("red", 0)
+        assert not e.move_token("red", 0, 13, 18, 5)["valid"]
         moves = evaluate_moves(e, "red", (5, 3), [5])
-        assert any(m.token_index == 0 and m.origin == 13 and m.destination == 18
-                   for m in moves)
+        assert moves and all(m.token_index == 1 for m in moves)

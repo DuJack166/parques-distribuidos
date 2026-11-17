@@ -28,7 +28,11 @@ function layoutTokens(positions) {
       if (slots) {                             // cuña de curva: eje radial
         [x, y, r] = slots[k];
       } else if (n > 1) {
-        if (o === "h" || o === "v") {          // fila a lo largo de la celda
+        if ((o === "h" || o === "v") && n > 4) {  // 5 a 8 fichas: dos filas
+          const [along, across] = twoRowSlot(k, n, forwardSign(m.pos, o));
+          if (o === "h") { x += along; y += across; } else { y += along; x += across; }
+          r = STACK8_R;
+        } else if (o === "h" || o === "v") {   // fila a lo largo de la celda
           const off = (k - (n - 1) / 2) * 36;
           if (o === "h") x += off; else y += off;
           r = 16;
@@ -41,6 +45,26 @@ function layoutTokens(positions) {
     });
   }
   return out;
+}
+
+/** 5 a 8 fichas en una casilla recta (Seguros y Salidas; ≈166×45 px de blanco):
+ *  las 4 primeras se corren un poco hacia adelante (sentido del recorrido) y
+ *  las demás forman una fila detrás, centrada (la 6.ª al lado de la 5.ª…). */
+const STACK8_R = 9, STACK8_ROW = 10.5;
+function twoRowSlot(k, n, fwd) {
+  if (k < 4) return [(k - 1.5) * 36, fwd * STACK8_ROW];
+  const m = n - 4;
+  return [(k - 4 - (m - 1) / 2) * 36, -fwd * STACK8_ROW];
+}
+/** +1/-1: hacia dónde avanza el recorrido en el eje transversal de la celda
+ *  (y en celdas 'h', x en celdas 'v'); si la casilla gira, hacia el centro. */
+function forwardSign(pos, o) {
+  const ax = o === "h" ? 1 : 0, cur = TRACK[pos];
+  for (const [a, b] of [[TRACK[(pos + 67) % 68], cur], [cur, TRACK[(pos + 1) % 68]]]) {
+    const d = b[ax] - a[ax];
+    if (Math.abs(d) > 5) return Math.sign(d);
+  }
+  return Math.sign([627, 588][ax] - cur[ax]) || 1;
 }
 
 /** Redibuja los 4 abanicos con 6 cuñas (SPEC: 6 casillas entre Salida y Seguro). */
@@ -84,7 +108,7 @@ function shade(hex) {
 
 /** Destinos jugables para una ficha propia (vacío si no es mi turno). */
 function myDests(idx) {
-  if (!S.isMyTurn() || S.pendingCrown) return [];
+  if (!S.isMyTurn() || S.pendingCrown || S.locked === idx) return [];   // la que capturó se queda
   const pos = (S.positions[S.myColor] || [])[idx];
   return legalDestsFor(S.myColor, pos, S.remaining);
 }

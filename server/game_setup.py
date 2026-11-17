@@ -47,6 +47,7 @@ class GameSetupMixin:
                     "reason": "Se requieren mínimo 2 jugadores para iniciar"}))
                 return
             self.game_started, self.phase = True, "SYNC"
+            self._vote_cancel("La partida inició")
             # Participantes fijados al iniciar: quien abandone también
             # queda registrado en el historial (cuenta como derrota).
             self._match_players = [

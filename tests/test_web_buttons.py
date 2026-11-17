@@ -101,7 +101,7 @@ def test_about_and_instructions_cover_the_project_rules():
     content = _read("content.js")
     for text in ("Acerca del Juego", "Sockets TCP", "Berkeley", "Bots",
                  "96 casillas", "Tiro inicial", "3 oportunidades",
-                 "cualquier par", "Tres pares seguidos", "pasillo de color",
+                 "1-1 o 6-6", "se queda", "Tres pares seguidos", "pasillo de color",
                  "Recomendador IA"):
         assert text in content, text
 
@@ -109,6 +109,7 @@ def test_about_and_instructions_cover_the_project_rules():
 @pytest.mark.parametrize("name", ["index.html", "style.css", "screens.css",
                                   "app.js", "account.js", "rooms.js", "nav.js",
                                   "content.js", "ui.js", "render.js",
-                                  "board_geometry.js", "lobby_bots.js"])
+                                  "board_geometry.js", "lobby_bots.js",
+                                  "vote.js", "chat.js"])
 def test_web_files_stay_under_250_lines(name):
     assert len(_read(name).splitlines()) < 250
