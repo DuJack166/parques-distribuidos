@@ -1,7 +1,8 @@
 # Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 # tests/test_bots_integration.py – Bots como clientes TCP reales (sockets + hilos).
-"""Servidor TCP real en localhost con un humano guionizado y Bots creados
-desde la pre-sala (``BOT_ADD``).  Verifica el alta/baja, el ticket, una
+"""Servidor TCP real en localhost con un humano guionizado que crea su
+cuenta, abre una sala «Jugar con Bots» y añade Bots (``BOT_ADD``).
+Verifica el alta/baja, el ticket, una
 partida completa (Berkeley, semáforo, chat), las estadísticas con Bots
 y el cierre de la sala cuando no quedan humanos."""
 from __future__ import annotations
@@ -29,14 +30,22 @@ def wait_for(pred, timeout=8.0, step=0.02) -> bool:
 
 
 class Human(BotClient):
-    """Cliente humano guionizado: entra con PIN, guarda lo que recibe y
-    juega solo con la política Normal (sin chatear)."""
+    """Cliente humano guionizado: se registra, crea una sala de Bots y
+    elige su color; guarda lo que recibe y juega solo con la política
+    Normal (sin chatear)."""
 
     def __init__(self, port, name="Juan", color="red"):
         super().__init__("127.0.0.1", port, name, color, "normal", "", delay_ms=0)
-        self.login = {"pin": "1234"}
+        self.hello = [
+            ("AUTH_REGISTER", {"username": name, "password": "secreta1"}),
+            ("ROOM_CREATE", {"kind": "bots"}),
+            ("COLOR_SELECT", {"color": color})]
         self.seen: list[dict] = []
         self.autoplay = True
+
+    def _hello(self):
+        for mtype, payload in self.hello:
+            self._send(mtype, payload)
 
     def _on_line(self, line):
         self.seen.append(json.loads(line))
@@ -69,7 +78,8 @@ def server(monkeypatch):
     threading.Thread(target=srv.serve, daemon=True).start()
     assert wait_for(lambda: _can_connect(port))
     yield srv
-    srv.bots.clear()
+    for room in list(srv.rooms.values()):
+        room.bots.clear()
 
 
 def _can_connect(port) -> bool:
@@ -84,9 +94,15 @@ def _can_connect(port) -> bool:
 def human(server):
     h = Human(server.port)
     h.start()
-    assert wait_for(lambda: h.of("AUTH_OK"))
+    assert wait_for(lambda: h.of("ROOM_JOINED"))
     yield h
     h.stop()
+
+
+@pytest.fixture()
+def room(server, human):
+    """La sala «Jugar con Bots» que creó el humano."""
+    return next(r for r in server.rooms.values() if r.kind == "bots")
 
 
 def add_bot(h, color, level, count):
@@ -124,50 +140,58 @@ class TestLobbyBots:
 
     def test_bot_identity_needs_a_one_time_ticket(self, server, human):
         add_bot(human, "green", "hard", 1)
-        for cred in ({"pin": "1234"}, {"bot_ticket": "inventado"}):
+        for hello in ([("AUTH_REGISTER", {"username": "Bot Gambito",
+                                          "password": "secreta1"})],
+                      [("AUTH_LOGIN", {"username": "Bot Gambito", "color": "blue",
+                                       "bot_ticket": "inventado"})]):
             fake = Human(server.port, "Bot Gambito", "blue")
-            fake.login = cred
+            fake.hello = hello
             fake.start()
             assert wait_for(lambda: fake.of("AUTH_FAIL"))
             fake.stop()
         assert human.lobby()["count"] == 2
 
-    def test_bot_is_seated_when_add_returns(self, server, human):
-        assert server.bots.add("green", "hard") is None   # espera su AUTH_OK
-        assert any(p["color"] == "green" for p in server.turns.get_players())
+    def test_bot_is_seated_when_add_returns(self, room, human):
+        assert room.bots.add("green", "hard") is None   # espera su AUTH_OK
+        assert any(p["color"] == "green" for p in room.turns.get_players())
 
-    def test_connecting_bot_reserves_its_color_and_blocks_start(self, server, human):
+    def test_connecting_bot_reserves_its_color_and_blocks_start(self, room, human):
         class Connecting:          # Bot creado que aún no se registra
             joined, ticket = threading.Event(), ""
             def stop(self): pass   # noqa: E704
-        server.bots._bots["blue"] = Connecting()
-        other = Human(server.port, "Ana", "blue")
-        other.start()
-        assert wait_for(lambda: other.of("AUTH_FAIL"))
-        assert "Bot" in other.of("AUTH_FAIL")[0]["reason"]
-        other.stop()
+        room.bots._bots["blue"] = Connecting()
+        human.send("COLOR_SELECT", {"color": "blue"})   # color reservado
+        assert wait_for(lambda: any("Bot" in e["reason"]
+                                    for e in human.of("ERROR")))
         human.send("GAME_START")
         assert wait_for(lambda: any("conectando" in e["reason"]
                                     for e in human.of("ERROR")))
-        assert not server.game_started
-        server.bots._bots.pop("blue")
+        assert not room.game_started
+        room.bots._bots.pop("blue")
 
-    def test_error_and_free_color_when_the_bot_cannot_join(self, server, human,
+    def test_error_and_free_color_when_the_bot_cannot_join(self, room, human,
                                                            monkeypatch):
         monkeypatch.setattr(bot_manager, "JOIN_TIMEOUT_S", 0.3)
         monkeypatch.setattr(BotClient, "run", lambda self: None)
-        assert "No se pudo conectar" in server.bots.add("green", "normal")
-        assert not server.bots.reserved("green") and server.bots.count() == 0
+        assert "No se pudo conectar" in room.bots.add("green", "normal")
+        assert not room.bots.reserved("green") and room.bots.count() == 0
 
-    def test_bots_leave_when_the_last_human_leaves_the_lobby(self, server, human):
+    def test_bots_leave_when_the_last_human_leaves_the_lobby(self, server, room,
+                                                             human):
         add_bot(human, "green", "hard", 1)
         human.stop()
-        assert wait_for(lambda: server.turns.player_count() == 0)
-        assert server.bots.count() == 0 and not server.game_started
+        assert wait_for(lambda: room.turns.player_count() == 0)
+        assert room.bots.count() == 0 and not room.game_started
+        assert wait_for(lambda: room.room_id not in server.rooms)   # sala borrada
+
+    def test_other_rooms_do_not_see_the_bots(self, server, room, human):
+        add_bot(human, "green", "hard", 1)
+        assert all(r["count"] == 0 for r in server.rooms_state()["rooms"])
+        assert room.summary()["players"] == ["Juan", "Bot Estratega"]
 
 
 class TestFullGame:
-    def test_human_and_two_bots_play_to_the_end(self, server, human):
+    def test_human_and_two_bots_play_to_the_end(self, server, room, human):
         add_bot(human, "green", "hard", 1)
         add_bot(human, "blue", "normal", 2)
         human.send("GAME_START")
@@ -197,20 +221,20 @@ class TestFullGame:
         assert all(r["username"] == "Juan" for r in server.stats.top_winners())
         assert server.stats.player_stats("Bot Pacho")["total_matches"] == 0
         # la sala se reabre y los Bots se desconectan
-        assert wait_for(lambda: server.bots.count() == 0)
-        assert not server.game_started and server.turns.player_count() == 0
+        assert wait_for(lambda: room.bots.count() == 0)
+        assert not room.game_started and room.turns.player_count() == 0
 
-    def test_game_ends_when_the_only_human_leaves(self, server, human):
+    def test_game_ends_when_the_only_human_leaves(self, server, room, human):
         human.autoplay = False            # el humano no juega su turno
         add_bot(human, "green", "normal", 1)
         human.send("GAME_START")
         assert wait_for(lambda: human.of("TURN_START"))
         human.stop()
-        assert wait_for(lambda: not server.game_started)
-        assert wait_for(lambda: server.bots.count() == 0)
+        assert wait_for(lambda: not room.game_started)
+        assert wait_for(lambda: room.bots.count() == 0)
         assert server.stats.match_history("Juan") == []   # sin ganador no se guarda
 
-    def test_bots_answer_human_chat(self, server, human):
+    def test_bots_answer_human_chat(self, server, room, human):
         add_bot(human, "green", "hard", 1)
         human.autoplay = False
         human.send("GAME_START")

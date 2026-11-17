@@ -345,8 +345,8 @@ class TestRemainingDiceServerLogic:
     """Verificar logica de remaining_dice en el servidor."""
 
     def _make_server(self):
-        from server.main import ParquesServer
-        srv = ParquesServer()
+        from server.room import GameRoom
+        srv = GameRoom()
         srv.engine.add_player("red")
         srv.engine.add_player("green")
         srv.turns.add_player("p1", "red")
@@ -472,8 +472,8 @@ class TestServerJailFlow:
     """Verifica la logica integrada de main.py para carcel."""
 
     def test_jail_no_pair_does_not_advance_with_remaining(self):
-        from server.main import ParquesServer
-        srv = ParquesServer()
+        from server.room import GameRoom
+        srv = GameRoom()
         srv.engine.add_player("red")
         srv.engine.add_player("green")
         srv.turns.add_player("p1", "red")
@@ -485,8 +485,8 @@ class TestServerJailFlow:
         assert srv.turns.current_turn_color() == "red"
 
     def test_jail_three_fails_advances_turn(self):
-        from server.main import ParquesServer
-        srv = ParquesServer()
+        from server.room import GameRoom
+        srv = GameRoom()
         srv.engine.add_player("red")
         srv.engine.add_player("green")
         srv.turns.add_player("p1", "red")
@@ -558,8 +558,8 @@ class TestNoAdvisorWhenJailConsumed:
 
     def test_jail_pair_no_remaining_after_exit(self):
         """remaining_dice vacio tras salida por pares."""
-        from server.main import ParquesServer
-        srv = ParquesServer()
+        from server.room import GameRoom
+        srv = GameRoom()
         srv.engine.add_player("red")
         srv.engine.add_player("green")
         srv.turns.add_player("p1", "red")

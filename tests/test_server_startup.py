@@ -10,7 +10,7 @@ from unittest.mock import patch
 
 import pytest
 
-from server.main import ParquesServer
+from server.room import GameRoom
 from tests.test_server_flow import login, msgs, send
 
 
@@ -36,7 +36,7 @@ def _last_turn(s) -> dict:
 
 @pytest.fixture()
 def trio():
-    srv = ParquesServer()
+    srv = GameRoom()
     a, b = login(srv, "Alice", "red"), login(srv, "Bob", "green")
     c = login(srv, "Carol", "blue")
     _start(srv, a)
@@ -101,7 +101,7 @@ class TestStartupSequence:
         assert "red" not in t["contenders"]
 
     def test_abandon_during_initial_phase_ends_game(self):
-        srv = ParquesServer()
+        srv = GameRoom()
         a, b = login(srv, "Alice", "red"), login(srv, "Bob", "green")
         _start(srv, a)
         srv._on_disconnect(b)

@@ -1,6 +1,7 @@
 # Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 # tests/test_server_flow.py – Flujo del servidor con sockets simulados.
-"""Cubre lobby sin fantasmas, bloqueo de sala, anti-suplantación,
+"""Una sala (``GameRoom``) con usuarios ya autenticados: pre-sala sin
+fantasmas, bloqueo de sala, anti-suplantación,
 cárcel con fichas mixtas, pares sin jugadas, coronación, fin de partida,
 desconexiones en partida (la secuencia de inicio está en
 test_server_startup.py)."""
@@ -13,7 +14,7 @@ from unittest.mock import patch
 import pytest
 
 from server.board_rules import GOAL, JAIL
-from server.main import ParquesServer
+from server.room import GameRoom
 
 
 class FakeSock:
@@ -23,11 +24,10 @@ class FakeSock:
         self.data += b
 
 
-def mk(srv: ParquesServer) -> dict:
-    s = {"sock": FakeSock(), "username": None, "color": None,
-         "wlock": threading.Lock(), "addr": None}
-    srv.sessions.append(s)
-    return s
+def mk(srv=None) -> dict:
+    """Conexión simulada (aún sin cuenta ni sala)."""
+    return {"sock": FakeSock(), "username": None, "color": None, "room": None,
+            "wlock": threading.Lock(), "addr": None, "bot": None}
 
 
 def msgs(s: dict, mtype: str | None = None) -> list[dict]:
@@ -40,9 +40,11 @@ def send(srv, s, mtype, payload=None, sender=None):
                       "payload": payload or {}})
 
 
-def login(srv, name, color, pin="1234") -> dict:
+def login(srv, name, color=None) -> dict:
+    """Usuario ya autenticado (cuenta *name*) que entra a la sala *srv*."""
     s = mk(srv)
-    send(srv, s, "AUTH_LOGIN", {"username": name, "color": color, "pin": pin})
+    s["username"] = name
+    srv.join(s, color)
     return s
 
 
@@ -56,7 +58,7 @@ def start_playing(srv, first="red") -> None:
 
 @pytest.fixture()
 def srv():
-    return ParquesServer()  # StatsDB en memoria
+    return GameRoom()  # una sala suelta, StatsDB en memoria
 
 
 @pytest.fixture()
@@ -70,18 +72,19 @@ class TestLobby:
     def test_failed_login_disconnect_keeps_legit_player(self, srv):
         login(srv, "Alice", "red")
         intruder = login(srv, "Alice", "green")
-        assert msgs(intruder, "AUTH_FAIL")
+        assert "ya está en uso" in msgs(intruder, "ROOM_FAIL")[-1]["payload"]["reason"]
         srv._on_disconnect(intruder)
         assert "Alice" in srv.clients and srv.turns.player_count() == 1
 
     def test_lobby_disconnect_frees_color(self, srv):
-        a = login(srv, "Alice", "red")
-        watcher = mk(srv)
+        a, b = login(srv, "Alice", "red"), login(srv, "Bob", "green")
         srv._on_disconnect(a)
-        assert srv.turns.player_count() == 0
-        assert msgs(watcher, "LOBBY_STATE")[-1]["payload"]["count"] == 0
+        assert srv.turns.player_count() == 1
+        assert a["room"] is None and a["color"] is None
+        assert a["username"] == "Alice"          # la cuenta sigue iniciada
+        assert msgs(b, "LOBBY_STATE")[-1]["payload"]["taken_colors"] == ["green"]
         c = login(srv, "Carol", "red")
-        assert msgs(c, "AUTH_OK")
+        assert msgs(c, "ROOM_JOINED")[-1]["payload"]["your_color"] == "red"
 
     def test_lobby_query_without_login(self, srv):
         login(srv, "Alice", "red")
@@ -99,7 +102,7 @@ class TestLobby:
     def test_login_after_start_is_locked(self, duo):
         srv, _, _ = duo
         late = login(srv, "Carol", "blue")
-        fail = msgs(late, "AUTH_FAIL")[-1]["payload"]
+        fail = msgs(late, "ROOM_FAIL")[-1]["payload"]
         assert fail["locked"] is True and "Carol" not in srv.clients
 
     def test_unregistered_cannot_act(self, duo):
@@ -215,8 +218,10 @@ class TestEndAndDisconnect:
         assert over["winner"] == "Alice" and over["reason"] == "meta"
         assert srv.stats.top_winners()[0]["username"] == "Alice"
         assert srv.game_started is False and srv.clients == {}
-        assert msgs(b, "LOBBY_STATE")[-1]["payload"]["started"] is False
-        assert msgs(login(srv, "Carol", "red"), "AUTH_OK")
+        # la sala queda en 0/4 y los jugadores vuelven al menú con su cuenta
+        assert (b["room"], b["color"], b["username"]) == (None, None, "Bob")
+        assert srv.summary()["count"] == 0 and srv.summary()["started"] is False
+        assert msgs(login(srv, "Carol", "red"), "ROOM_JOINED")
 
     def test_disconnect_of_active_player_passes_turn(self, srv):
         a, b, c = (login(srv, "A", "red"), login(srv, "B", "yellow"),

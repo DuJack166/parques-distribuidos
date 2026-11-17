@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from server.main import ParquesServer
+from server.room import GameRoom
 from server.stats_db import StatsDB
 from server.win_model import laplace_rate, win_probability
 from tests.test_server_flow import login, mk, msgs, send
@@ -12,14 +12,13 @@ from tests.test_server_flow import login, mk, msgs, send
 
 @pytest.fixture()
 def srv():
-    return ParquesServer()
+    return GameRoom()
 
 
 class TestPreSala:
-    def test_unregistered_tab_sees_who_owns_each_color(self, srv):
-        watcher = mk(srv)
-        login(srv, "juan", "green")
-        st = msgs(watcher, "LOBBY_STATE")[-1]["payload"]
+    def test_players_see_who_owns_each_color(self, srv):
+        a = login(srv, "juan", "green")
+        st = msgs(a, "LOBBY_STATE")[-1]["payload"]
         slots = {s["color"]: s["username"] for s in st["slots"]}
         assert slots == {"red": None, "yellow": None, "blue": None,
                          "green": "juan"}
@@ -27,26 +26,43 @@ class TestPreSala:
 
     def test_duplicate_name_case_insensitive(self, srv):
         login(srv, "juan", "green")
-        s = login(srv, "  JUAN ", "red")
-        fail = msgs(s, "AUTH_FAIL")[-1]["payload"]["reason"]
+        s = login(srv, "JUAN", "red")
+        fail = msgs(s, "ROOM_FAIL")[-1]["payload"]["reason"]
         assert "ya está en uso" in fail
         assert srv.turns.player_count() == 1
 
-    def test_invalid_name_rejected(self, srv):
-        s = login(srv, "<script>", "red")
-        assert msgs(s, "AUTH_FAIL")
+    def test_first_free_color_is_assigned_and_can_be_changed(self, srv):
+        a, b = login(srv, "ana"), login(srv, "beto")
+        assert msgs(a, "ROOM_JOINED")[-1]["payload"]["your_color"] == "red"
+        assert b["color"] == "yellow"            # siguiente color libre
+        send(srv, b, "COLOR_SELECT", {"color": "red"})      # ocupado
+        assert "ocupado" in msgs(b, "ERROR")[-1]["payload"]["reason"]
+        send(srv, b, "COLOR_SELECT", {"color": "green"})
+        st = msgs(a, "LOBBY_STATE")[-1]["payload"]
+        assert st["taken_colors"] == ["red", "green"] and b["color"] == "green"
+        assert sorted(srv.engine.get_all_positions()) == ["green", "red"]
+        assert [p["username"] for p in st["players"]] == ["ana", "beto"]
 
-    def test_canonical_name_from_db(self, srv):
-        srv.stats.register_user("Juan")
-        s = login(srv, "juan", "red")
-        assert msgs(s, "AUTH_OK")[-1]["payload"]["username"] == "Juan"
+    def test_color_cannot_change_after_start(self, srv):
+        a, b = login(srv, "ana", "red"), login(srv, "beto", "green")
+        srv.turns.start_game()
+        srv.game_started = True
+        send(srv, b, "COLOR_SELECT", {"color": "blue"})
+        assert msgs(b, "ERROR") and b["color"] == "green"
+
+    def test_room_is_full_with_four_players(self, srv):
+        for name in ("a", "b", "c", "d"):
+            login(srv, name)
+        fifth = login(srv, "e")
+        assert "llena" in msgs(fifth, "ROOM_FAIL")[-1]["payload"]["reason"]
+        assert srv.summary()["count"] == 4 and fifth["room"] is None
 
     def test_locked_room_after_start(self, srv):
         login(srv, "a", "red")
         login(srv, "b", "green")
         srv.game_started = True
         s = login(srv, "c", "blue")
-        assert msgs(s, "AUTH_FAIL")[-1]["payload"]["locked"] is True
+        assert msgs(s, "ROOM_FAIL")[-1]["payload"]["locked"] is True
 
 
 class TestStatsQueries:

@@ -6,7 +6,7 @@
 const pct = v => `${(100 * (v || 0)).toFixed(1)}%`;
 
 const Stats = {
-  me() { return S.myUser || $("username").value.trim(); },
+  me() { return S.myUser || ""; },
 
   open() { $("stats-modal").hidden = false; Stats.tab(S.statsTab || "top_winners"); },
 

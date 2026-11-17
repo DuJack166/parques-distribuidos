@@ -3,8 +3,9 @@
 """Regresión: en Safari y Firefox un botón que se deshabilita al pulsarlo y
 se rehabilita con el cursor encima no recibe el siguiente clic hasta mover
 el ratón (no dejaba lanzar el 2.º intento ni añadir otro Bot).  Por eso
-«Lanzar dados», «Añadir Bot», «Iniciar partida» y «Entrar a la sala» se
-apagan con ``UI.setOff`` (clase ``off`` + ``aria-disabled``) y cada acción
+«Lanzar dados», «Añadir Bot», «Iniciar Partida», «Registrarse», «Iniciar
+Sesión» y «Unirse» se apagan con ``UI.setOff`` (clase ``off`` +
+``aria-disabled``) y cada acción
 valida su condición; además el panel reserva el alto de los textos que
 cambian para que «Lanzar dados» no se mueva bajo el cursor."""
 from __future__ import annotations
@@ -15,7 +16,8 @@ from pathlib import Path
 import pytest
 
 WEB = Path(__file__).resolve().parent.parent / "client_web"
-BUTTONS = ["btn-roll", "btn-bot-add", "btn-start", "btn-connect"]
+BUTTONS = ["btn-roll", "btn-bot-add", "btn-start", "btn-register", "btn-login",
+           "btn-join-private"]
 
 
 def _read(name: str) -> str:
@@ -44,7 +46,15 @@ def test_each_action_checks_its_own_condition():
     assert "S.canRoll()" in roll and "S.rollAt" in roll
     add = bots[bots.index("  add() {"):bots.index("  failed() {")]
     assert "Bots.busy" in add and "Bots.full" in add and "setTimeout" in add
-    assert "Account.pinOk()" in app[app.index("  login() {"):app.index("  roll() {")]
+    account, rooms = _read("account.js"), _read("rooms.js")
+    register = account[account.index("  submitRegister(e) {"):account.index("  // ── Inicio de sesión")]
+    assert "p1.length < 6" in register and "p1 !== p2" in register    # ≥ 6 y coinciden
+    assert "Account.name.ok" in register                              # nombre libre en la base
+    login = account[account.index("  submitLogin(e) {"):account.index("  // ── Respuestas")]
+    assert "name && pass" in login
+    start = rooms[rooms.index("  start() {"):rooms.index("// ── Mensajes del servidor")]
+    assert "< 2" in start
+    assert "code.length !== 4" in rooms[rooms.index("  joinByCode(e) {"):rooms.index("  copyCode() {")]
 
 
 def test_roll_button_does_not_move_under_the_cursor():
@@ -63,3 +73,42 @@ def test_space_key_never_scrolls_and_ignores_key_repeat():
     handler = app[app.index('document.addEventListener("keydown"'):app.index("setInterval(")]
     assert "e.preventDefault()" in handler and "e.repeat" in handler
     assert "chat-input" in handler                 # chat vacío: Espacio también lanza
+
+
+# ── Pantallas del flujo nuevo (portada, cuenta, menús, salas) ────────
+
+def test_all_screens_exist():
+    html = _read("index.html")
+    for view in ("landing", "register", "login", "menu", "play", "public",
+                 "private", "room", "instructions", "options"):
+        assert f'id="view-{view}"' in html, view
+    for label in ("Registrarse", "Iniciar Sesión", "Jugar en Sala Pública",
+                  "Jugar en Sala Privada", "Jugar con Bots", "Crear Sala",
+                  "Unirse a una Sala", "Opciones de configuración (Próximamente)",
+                  "Cerrar sesión", "Iniciar Partida"):
+        assert label in html, label
+    assert html.count("data-eye=") == 3          # ojo en las 3 contraseñas
+
+
+def test_password_is_never_stored_in_the_browser():
+    account = _read("account.js")
+    store = account[account.index("  onAuthOk(p) {"):account.index("  onAuthFail(p) {")]
+    assert "token: p.token" in store and "password" not in store
+    assert "localStorage.setItem" in account
+
+
+def test_about_and_instructions_cover_the_project_rules():
+    content = _read("content.js")
+    for text in ("Acerca del Juego", "Sockets TCP", "Berkeley", "Bots",
+                 "96 casillas", "Tiro inicial", "3 oportunidades",
+                 "cualquier par", "Tres pares seguidos", "pasillo de color",
+                 "Recomendador IA"):
+        assert text in content, text
+
+
+@pytest.mark.parametrize("name", ["index.html", "style.css", "screens.css",
+                                  "app.js", "account.js", "rooms.js", "nav.js",
+                                  "content.js", "ui.js", "render.js",
+                                  "board_geometry.js", "lobby_bots.js"])
+def test_web_files_stay_under_250_lines(name):
+    assert len(_read(name).splitlines()) < 250

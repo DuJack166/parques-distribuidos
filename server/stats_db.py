@@ -1,13 +1,13 @@
 # Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-# server/stats_db.py – Persistencia de usuarios, PIN, sesiones y partidas.
+# server/stats_db.py – Persistencia de usuarios, contraseñas, sesiones y partidas.
 """
 Estadísticas del juego de Parqués sobre ``db_backend.Database``:
 
 * ``StatsDB("postgresql://…")`` → PostgreSQL (``DATABASE_URL``).
 * ``StatsDB("data/parques_stats.db")`` o ``":memory:"`` → SQLite.
 
-Funcionalidades: usuarios (nombres sin distinguir mayúsculas) con PIN
-hasheado y tokens de sesión, historial de partidas, top de ganadores y
+Funcionalidades: usuarios (nombres sin distinguir mayúsculas) con el hash
+de su contraseña (columna histórica ``pin_hash``) y tokens de sesión, historial de partidas, top de ganadores y
 la probabilidad de SPEC.md §5:
     P(ganar) = 0.4 * tasa_victorias_histórica
              + 0.6 * progreso_porcentual_4_fichas_en_tablero

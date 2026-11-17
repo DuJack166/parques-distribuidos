@@ -1,5 +1,5 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-// client_web/lobby_bots.js – Pre-sala: añadir de 1 a 3 Bots (color libre + dificultad).
+// client_web/lobby_bots.js – Pre-sala de «Jugar con Bots»: añadir de 1 a 3 Bots (color libre + dificultad).
 // El servidor crea cada Bot como un cliente TCP propio (BOT_ADD / BOT_REMOVE).
 "use strict";
 
@@ -17,7 +17,7 @@ const Bots = {
     Bots.busy = false; clearTimeout(Bots.timer);
     const free = (st.slots || []).filter(s => !s.username).map(s => s.color);
     Bots.full = (st.bots || 0) >= (st.max_bots || 3) || !free.length;
-    $("bot-box").hidden = !S.registered || !!st.started;
+    $("bot-box").hidden = !(S.room && S.room.bots_allowed) || !!st.started;   // solo «Jugar con Bots»
     $("bot-count").textContent = `(${st.bots || 0}/${st.max_bots || 3})`;
     const sel = $("bot-color"), keep = sel.value;
     sel.innerHTML = free.map(c => `<option value="${c}">${COLOR_ES[c]}</option>`).join("");

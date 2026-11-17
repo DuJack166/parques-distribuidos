@@ -1,6 +1,6 @@
 <!DOCTYPE html>
 <!-- Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica. -->
-<!-- client_web/index.html – Cliente web full-screen de Parqués Distribuido UTP. -->
+<!-- client_web/index.html – Cliente web de Parqués Distribuido UTP: portada, cuenta, menús, salas y juego. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
@@ -10,51 +10,135 @@
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
+  <link rel="stylesheet" href="/static/screens.css">
 </head>
 <body>
 
-  <!-- ── LOBBY ─────────────────────────────────────────────────── -->
-  <div id="lobby-overlay">
-    <div id="lobby-card">
-      <div class="lobby-header">
-        <div class="lobby-icon">🎲</div>
+  <!-- ── PANTALLAS FUERA DE LA PARTIDA ─────────────────────────── -->
+  <div id="shell">
+    <header id="topbar" hidden>
+      <span class="brand">🎲 PARQUÉS <span class="accent">UTP</span></span>
+      <span class="profile" title="Sesión iniciada">👤 <b id="profile-name"></b></span>
+      <button id="btn-stats-menu" class="ghost">📊 Estadísticas</button>
+      <button id="btn-logout" class="ghost">Cerrar sesión</button>
+    </header>
+
+    <section id="view-loading" class="view narrow center">
+      <div class="logo">🎲</div><p class="muted" id="loading-text">Conectando con el servidor…</p>
+    </section>
+
+    <!-- Portada -->
+    <section id="view-landing" class="view wide" hidden>
+      <div class="hero">
+        <div class="logo">🎲</div>
         <h1>PARQUÉS DISTRIBUIDO</h1>
-        <p class="muted">Universidad Tecnológica de Pereira · Sockets TCP + Berkeley</p>
-        <div id="lobby-live" class="lobby-live"></div>
-        <button id="btn-stats-lobby" class="ghost small mt">📊 Estadísticas</button>
+        <p class="muted">Universidad Tecnológica de Pereira · Sistemas Distribuidos</p>
+        <div class="hero-actions">
+          <button class="primary" data-go="register">Registrarse</button>
+          <button class="secondary" data-go="login">Iniciar Sesión</button>
+        </div>
       </div>
+      <div id="about" class="panel"></div>
+    </section>
 
-      <div id="login-step">
-        <div id="account-chip" class="account" hidden>
-          <span>👤 Jugarás como <b id="account-name"></b></span>
-          <button id="btn-logout" class="ghost small" type="button">Cambiar de cuenta</button>
-        </div>
-        <div id="name-fields">
-          <label for="username">Nombre de usuario</label>
-          <input id="username" type="text" maxlength="20" placeholder="Escribe tu nombre…" autocomplete="username" autofocus>
-          <label for="pin">PIN de 4 dígitos</label>
-          <input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" maxlength="4"
-                 placeholder="••••" autocomplete="current-password">
-          <p class="muted small hint">¿Primera vez? El PIN que escribas quedará como la clave de tu nombre.
-            Si ya tienes cuenta, escribe tu PIN.</p>
-        </div>
-        <label>Elige tu color</label>
-        <div class="color-grid">
-          <button class="cbtn" data-color="red"><span class="dot" style="background:#e0352b"></span><span class="cn">Rojo<small class="taken-by"></small></span></button>
-          <button class="cbtn" data-color="green"><span class="dot" style="background:#22a447"></span><span class="cn">Verde<small class="taken-by"></small></span></button>
-          <button class="cbtn" data-color="blue"><span class="dot" style="background:#2f4fe0"></span><span class="cn">Azul<small class="taken-by"></small></span></button>
-          <button class="cbtn" data-color="yellow"><span class="dot" style="background:#f2cf1d"></span><span class="cn">Amarillo<small class="taken-by"></small></span></button>
-        </div>
-        <button id="btn-connect" class="primary off" aria-disabled="true">Entrar a la sala</button>
-        <p id="lobby-error" class="err" role="alert"></p>
-        <label>Jugadores en la sala <span id="presala-count" class="muted"></span></label>
-        <ul id="presala-list" class="plist" aria-live="polite"></ul>
+    <!-- Registro -->
+    <section id="view-register" class="view narrow" hidden>
+      <form id="register-form" class="panel form" autocomplete="off" novalidate>
+        <h2>Crear cuenta</h2>
+        <label for="reg-user">Nombre de usuario</label>
+        <input id="reg-user" type="text" maxlength="20" placeholder="Tu nombre en el juego" autocomplete="username">
+        <p id="reg-user-hint" class="hint" aria-live="polite"></p>
+        <label for="reg-pass">Contraseña</label>
+        <div class="pass"><input id="reg-pass" type="password" maxlength="128" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
+          <button type="button" class="eye" data-eye="reg-pass" aria-label="Mostrar u ocultar la contraseña">👁️</button></div>
+        <p id="reg-pass-hint" class="hint" aria-live="polite"></p>
+        <label for="reg-pass2">Confirmar contraseña</label>
+        <div class="pass"><input id="reg-pass2" type="password" maxlength="128" placeholder="Escríbela otra vez" autocomplete="new-password">
+          <button type="button" class="eye" data-eye="reg-pass2" aria-label="Mostrar u ocultar la confirmación">👁️</button></div>
+        <p id="reg-pass2-hint" class="hint" aria-live="polite"></p>
+        <p id="reg-error" class="err" role="alert"></p>
+        <button id="btn-register" class="primary off" aria-disabled="true" type="submit">Registrarse</button>
+        <button class="link" type="button" data-go="login">¿Ya tienes cuenta? Inicia sesión</button>
+        <button class="ghost" type="button" data-go="landing">Volver</button>
+      </form>
+    </section>
+
+    <!-- Inicio de sesión -->
+    <section id="view-login" class="view narrow" hidden>
+      <form id="login-form" class="panel form" novalidate>
+        <h2>Iniciar sesión</h2>
+        <label for="login-user">Nombre de usuario</label>
+        <input id="login-user" type="text" maxlength="20" placeholder="Tu nombre de usuario" autocomplete="username">
+        <label for="login-pass">Contraseña</label>
+        <div class="pass"><input id="login-pass" type="password" maxlength="128" placeholder="Tu contraseña" autocomplete="current-password">
+          <button type="button" class="eye" data-eye="login-pass" aria-label="Mostrar u ocultar la contraseña">👁️</button></div>
+        <p id="login-error" class="err" role="alert"></p>
+        <button id="btn-login" class="primary off" aria-disabled="true" type="submit">Iniciar Sesión</button>
+        <button class="link" type="button" data-go="register">¿No tienes cuenta? Regístrate</button>
+        <button class="ghost" type="button" data-go="landing">Volver</button>
+      </form>
+    </section>
+
+    <!-- Menú principal -->
+    <section id="view-menu" class="view narrow center" hidden>
+      <h2 class="title">Menú Principal</h2>
+      <div class="menu">
+        <button class="primary big" data-go="play">🎮 Jugar</button>
+        <button class="secondary big" data-go="instructions">📖 Instrucciones</button>
+        <button class="secondary big" data-go="options">⚙️ Opciones</button>
       </div>
+    </section>
 
-      <div id="sala-step" hidden>
-        <div class="sala-header"><span class="badge" id="sala-count">0/4</span> Sala de espera</div>
-        <ul id="player-list" class="plist"></ul>
-        <div id="bot-box" class="bot-box">
+    <!-- Submenú Jugar -->
+    <section id="view-play" class="view narrow center" hidden>
+      <h2 class="title">Jugar</h2>
+      <div class="menu">
+        <button class="primary big" data-go="public">🌐 Jugar en Sala Pública</button>
+        <button class="secondary big" data-go="private">🔑 Jugar en Sala Privada</button>
+        <button id="btn-play-bots" class="secondary big">🤖 Jugar con Bots</button>
+        <button class="ghost big" data-go="menu">Volver</button>
+      </div>
+    </section>
+
+    <!-- Salas públicas -->
+    <section id="view-public" class="view wide" hidden>
+      <h2 class="title">Salas Públicas</h2>
+      <div id="rooms-grid" class="rooms-grid" aria-live="polite"></div>
+      <button class="ghost back" data-go="play">Volver</button>
+    </section>
+
+    <!-- Sala privada -->
+    <section id="view-private" class="view mid" hidden>
+      <h2 class="title">Sala Privada</h2>
+      <div class="two-cols">
+        <div class="panel center">
+          <h3>Crear Sala</h3>
+          <p class="muted small">Genera una sala con un código único de 4 caracteres para compartir.</p>
+          <button id="btn-create-private" class="primary">Crear Sala</button>
+        </div>
+        <form id="join-form" class="panel center" autocomplete="off">
+          <h3>Unirse a una Sala</h3>
+          <p class="muted small">Escribe el código de 4 caracteres que te compartieron.</p>
+          <input id="join-code" class="code-input" maxlength="4" placeholder="ABCD" aria-label="Código de la sala">
+          <button id="btn-join-private" class="primary off" aria-disabled="true" type="submit">Unirse</button>
+        </form>
+      </div>
+      <button class="ghost back" data-go="play">Volver</button>
+    </section>
+
+    <!-- Pre-sala -->
+    <section id="view-room" class="view mid" hidden>
+      <div class="panel">
+        <div class="sala-header"><span class="badge" id="sala-count">0/4</span> <span id="room-name">Sala</span></div>
+        <div id="room-code-box" class="code-box" hidden>
+          <span>Código de la sala: <b id="room-code"></b></span>
+          <button id="btn-copy-code" class="ghost small" type="button">📋 Copiar</button>
+        </div>
+        <div class="card-label">Elige tu color</div>
+        <div id="color-grid" class="color-grid"></div>
+        <div class="card-label">Jugadores en la sala</div>
+        <ul id="player-list" class="plist" aria-live="polite"></ul>
+        <div id="bot-box" class="bot-box" hidden>
           <div class="card-label">Añadir Bot <span id="bot-count" class="muted"></span></div>
           <div class="bot-row">
             <select id="bot-color" aria-label="Color del Bot"></select>
@@ -66,15 +150,22 @@
           </div>
         </div>
         <p id="sala-hint" class="muted small"></p>
-        <button id="btn-start" class="primary off" aria-disabled="true">Iniciar partida</button>
+        <button id="btn-start" class="primary off" aria-disabled="true">Iniciar Partida</button>
+        <button id="btn-leave-room" class="ghost back" type="button">Salir de la sala</button>
       </div>
+    </section>
 
-      <div id="blocked-step" hidden>
-        <div class="blocked"><span>🔒</span><h3>Partida en curso</h3>
-          <p class="muted">La sala está bloqueada hasta que termine la partida actual. Esta página se reabrirá sola.</p></div>
-        <ul id="blocked-list" class="plist"></ul>
-      </div>
-    </div>
+    <!-- Instrucciones y Opciones -->
+    <section id="view-instructions" class="view wide" hidden>
+      <h2 class="title">Instrucciones</h2>
+      <div id="instructions" class="rules"></div>
+      <button class="ghost back" data-go="menu">Volver</button>
+    </section>
+    <section id="view-options" class="view narrow center" hidden>
+      <h2 class="title">Opciones</h2>
+      <div class="panel"><div class="logo">⚙️</div><p class="muted">Opciones de configuración (Próximamente)</p></div>
+      <button class="ghost back" data-go="menu">Volver</button>
+    </section>
   </div>
 
   <!-- ── JUEGO: tablero (izq.) + dashboard (der.) ────────────────── -->
@@ -135,44 +226,19 @@
     </aside>
   </main>
 
-  <!-- ── Modales ───────────────────────────────────────────────── -->
-  <div id="stats-modal" class="modal" hidden>
-    <div class="modal-card">
-      <header><h3>📊 Estadísticas</h3><button class="ghost" data-close="stats-modal">✕</button></header>
-      <nav class="tabs">
-        <button class="tab" data-q="top_winners">🏆 Ranking global</button>
-        <button class="tab" data-q="match_history">Mi historial</button>
-        <button class="tab" data-q="player_stats">Mis estadísticas</button>
-        <button class="tab" data-q="player_probability">🔎 Probabilidad</button>
-        <button class="tab" data-q="live_probabilities">P(ganar) en vivo</button>
-      </nav>
-      <form id="prob-search" class="prob-search" hidden>
-        <input id="prob-user" list="users-dl" maxlength="20" placeholder="Busca un jugador registrado…" autocomplete="off">
-        <datalist id="users-dl"></datalist>
-        <button class="accent-btn" type="submit">Consultar</button>
-      </form>
-      <div id="stats-body"></div>
-    </div>
-  </div>
-
-  <div id="over-modal" class="modal" hidden>
-    <div class="modal-card center">
-      <div class="lobby-icon">🏆</div>
-      <h3 id="over-title"></h3>
-      <p id="over-text" class="muted"></p>
-      <ul id="over-lines" class="over-lines"></ul>
-      <button class="primary" data-close="over-modal">Volver al lobby</button>
-    </div>
-  </div>
-
+  <!-- Modales (estadísticas, fin de partida, aviso): los inserta content.js -->
+  <div id="modals"></div>
   <div id="toast"></div>
 
   <script src="/static/board_geometry.js"></script>
   <script src="/static/render.js"></script>
   <script src="/static/ui.js"></script>
   <script src="/static/stats.js"></script>
-  <script src="/static/account.js"></script>
   <script src="/static/app.js"></script>
+  <script src="/static/nav.js"></script>
+  <script src="/static/content.js"></script>
+  <script src="/static/account.js"></script>
+  <script src="/static/rooms.js"></script>
   <script src="/static/recommend.js"></script>
   <script src="/static/chat.js"></script>
   <script src="/static/lobby_bots.js"></script>

@@ -6,7 +6,7 @@
 * Sincronización de relojes con el Algoritmo de Berkeley usando un
   reloj maestro externo (NTP / HTTP, ver ``sync_berkeley``).
 * Arranque de la fase interactiva de dado inicial (``initial_roll``).
-* Fin de partida: ``GAME_OVER``, ``save_match`` y reapertura del lobby.
+* Fin de partida: ``GAME_OVER``, ``save_match`` y sala vacía de nuevo.
 """
 from __future__ import annotations
 
@@ -15,7 +15,6 @@ import random
 import threading
 import time
 
-from server import win_model
 from server.board_engine import BoardEngine
 from server.initial_roll import PHASE_INITIAL
 from server.protocol import make_msg
@@ -56,7 +55,7 @@ class GameSetupMixin:
             self.llm.new_game()
         self._bcast(make_msg("GAME_STARTED", {
             "players": self._players(), "ai": self.llm.status()}))
-        self._bcast_lobby()  # las pestañas sin registrar ven «sala bloqueada»
+        self._bcast_lobby()  # el listado de salas la muestra «En curso»
         threading.Thread(target=self._startup_seq, daemon=True,
                          name="startup").start()
 
@@ -163,7 +162,7 @@ class GameSetupMixin:
             self._reset_game()
 
     def _reset_game(self) -> None:
-        """Reabre el lobby: todos deben volver a registrarse."""
+        """Deja la sala vacía y abierta para una partida nueva."""
         self.engine = BoardEngine()
         self.turns.reset()
         self.remaining_dice.clear()
@@ -173,14 +172,17 @@ class GameSetupMixin:
         self.phase, self._initial, self._match_players = "LOBBY", {}, []
         self._invalidate_recommendation()
         self._cancel_turn_timer()
-        with self._lock:
+        with self._lock:   # los jugadores vuelven al menú: sala en 0/4
             for s in self.clients.values():
-                s["username"] = s["color"] = None
+                s["color"] = s["room"] = None
             self.clients.clear()
         self.bots.clear()   # los Bots cierran su socket al terminar
         self._bcast_lobby()
 
-    # ── Estadísticas (permitidas sin registro: solo lectura) ────────
+    # ── Estadísticas en vivo (ver server/stats_flow.py) ─────────────
+
+    def _live_players(self) -> list[dict]:
+        return self.turns.get_players()
 
     def _live_progress(self, username: str) -> float | None:
         """Progreso 0..1 si *username* está en la partida en curso."""
@@ -192,35 +194,3 @@ class GameSetupMixin:
             return None
         return self.stats._compute_progress(
             self.engine.get_positions(pl["color"]), pl["color"])
-
-    def _on_stats(self, session: dict, p: dict) -> None:
-        q = str(p.get("query_type", ""))
-        raw = str(p.get("username") or session["username"] or "").strip()
-        user = self.stats.canonical_username(raw) or raw
-        d: dict = {}
-        if q == "top_winners":
-            d = {"results": self.stats.top_winners()}
-        elif q == "registered_users":
-            d = {"results": self.stats.all_usernames()}
-        elif q in ("player_stats", "match_history", "player_probability") \
-                and not self.stats.user_exists(user):
-            d = {"username": raw, "error": "Usuario no registrado"
-                 if raw else "Escribe un nombre de usuario"}
-        elif q == "player_stats":
-            d = self.stats.player_stats(user)
-        elif q == "match_history":
-            d = {"username": user, "history": self.stats.match_history(user)}
-        elif q == "player_probability":
-            with self._state_lock:
-                d = win_model.describe(self.stats.player_stats(user),
-                                       self._live_progress(user))
-        elif q in ("win_probability", "live_probabilities"):
-            with self._state_lock:
-                rows = [{"color": pl["color"], **win_model.describe(
-                    self.stats.player_stats(pl["username"]),
-                    self._live_progress(pl["username"]) or 0.0)}
-                    for pl in self.turns.get_players()]
-            mine = next((r for r in rows if r["username"] == user), None)
-            d = {"results": rows,
-                 "probability": mine["probability"] if mine else 0.0}
-        self._send(session, make_msg("STATS_RESPONSE", {"query_type": q, **d}))

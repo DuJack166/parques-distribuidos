@@ -1,5 +1,5 @@
 /* Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica. */
-/* client_web/style.css – Layout full-screen 100vw×100vh: tablero + dashboard. */
+/* client_web/style.css – Base, pre-sala y partida (tablero + dashboard a pantalla completa). */
 
 :root {
   --bg: #0b1220; --panel: #111a2e; --card: #16213a; --line: #25324f;
@@ -26,51 +26,25 @@ button:disabled, button.off { opacity: .45; cursor: not-allowed; }
 .err { color: var(--err); min-height: 18px; margin-top: 8px; font-size: 13px; }
 kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(255,255,255,.18); margin-left: 6px; }
 
-/* ── Lobby ─────────────────────────────────────────────────────── */
-#lobby-overlay { position: fixed; inset: 0; z-index: 10; display: flex; align-items: center;
-  justify-content: center; padding: 16px;
-  background: radial-gradient(ellipse at 50% 30%, #1d2b4a 0%, var(--bg) 70%); }
-#lobby-card { width: 440px; max-width: 100%; max-height: 100%; overflow: auto; padding: 32px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 20px;
-  box-shadow: 0 30px 80px rgba(0,0,0,.55); }
-.lobby-header { text-align: center; margin-bottom: 22px; }
+/* ── Pre-sala (colores y jugadores); el resto de pantallas está en screens.css ── */
 .lobby-icon { font-size: 44px; }
-.lobby-header h1 { font-size: 22px; font-weight: 800; letter-spacing: 1.5px;
-  background: linear-gradient(135deg, #60a5fa, #a78bfa); -webkit-background-clip: text;
-  background-clip: text; color: transparent; }
-.lobby-live { display: flex; justify-content: center; align-items: center; gap: 2px;
-  margin-top: 10px; font-size: 12px; color: var(--muted); }
-#login-step label { display: block; margin: 14px 0 6px; font-size: 11px; font-weight: 700;
-  letter-spacing: .8px; text-transform: uppercase; color: var(--muted); }
-#username { width: 100%; padding: 11px 14px; font: inherit; font-size: 15px; color: var(--text);
-  background: var(--bg); border: 2px solid var(--line); border-radius: 10px; outline: none; }
-#username:focus { border-color: var(--accent); }
-#pin { width: 100%; padding: 11px 14px; font: inherit; font-size: 18px; letter-spacing: 6px;
-  color: var(--text); background: var(--bg); border: 2px solid var(--line); border-radius: 10px; outline: none; }
-#pin:focus { border-color: var(--accent); }
-.hint { margin-top: 6px; }
-.account { display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  padding: 10px 12px; margin-bottom: 4px; border-radius: 10px;
-  background: rgba(96,165,250,.1); border: 1px solid rgba(96,165,250,.35); }
 .color-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 18px; }
 .cbtn { display: flex; align-items: center; padding: 11px 14px; color: var(--text);
   background: var(--bg); border: 2px solid var(--line); font-weight: 600; }
 .cbtn.sel { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(96,165,250,.25); }
 .cbtn .cn { display: flex; flex-direction: column; align-items: flex-start; text-align: left; }
-.cbtn.taken:disabled { opacity: .7; }
-.taken-by { font-size: 11px; font-weight: 500; color: var(--warn); }
-.taken-by:empty { display: none; }
-#player-list li, #presala-list li { min-height: 44px; }
-.plist li.empty { color: var(--muted); justify-content: center; border-style: dashed; }
+.cbtn.taken { opacity: .6; cursor: not-allowed; }
+.taken-by { font-size: 11px; font-weight: 500; color: var(--muted); }
+.cbtn.taken .taken-by { color: var(--warn); }
 .sala-header { display: flex; align-items: center; gap: 10px; font-weight: 700; margin-bottom: 12px; }
 .badge { padding: 3px 10px; border-radius: 20px; background: var(--accent); color: #0b1220; }
 .plist { list-style: none; display: flex; flex-direction: column; gap: 6px; margin-bottom: 12px; }
 .plist li { display: flex; align-items: center; gap: 4px; padding: 8px 10px;
   background: var(--bg); border: 1px solid var(--line); border-radius: 10px; }
 .plist li .muted { margin-left: auto; font-size: 12px; }
+#player-list li { min-height: 44px; }
+.plist li.empty { color: var(--muted); justify-content: center; border-style: dashed; }
 #sala-hint { margin-bottom: 12px; text-align: center; }
-.blocked { text-align: center; padding: 10px 0; }
-.blocked span { font-size: 42px; } .blocked h3 { margin: 8px 0; }
 
 /* ── Juego: 100vw × 100vh ──────────────────────────────────────── */
 #game { display: grid; grid-template-columns: auto minmax(340px, 1fr);
@@ -187,7 +161,6 @@ kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(25
 .botchip { margin-left: 6px; padding: 1px 7px; font-size: 10.5px; font-weight: 700; border-radius: 6px;
   color: #ddd6fe; background: rgba(167,139,250,.18); border: 1px solid rgba(167,139,250,.45); white-space: nowrap; }
 .bot-x { margin-left: 8px; padding: 2px 8px; }
-#presala-list .bot-x, #blocked-list .bot-x { display: none; }
 .bot-box { margin-bottom: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
 .bot-row { display: flex; gap: 6px; }
 .bot-row select { flex: 1; min-width: 0; padding: 8px; font: inherit; color: var(--text);

@@ -14,13 +14,21 @@
 - **Cárcel:** Posición inicial `-1` donde inician las 4 fichas de cada jugador.
 - **Meta:** Posición final `100` (cuando una ficha recorre su pasillo de color y sale del tablero).
 
-## 2. Reglas de Lobby e Inicio
-- Registro obligatorio con `username` único entre los jugadores de la sala, **sin distinguir mayúsculas** (`Juan` = `JUAN`). El nombre se asocia al historial persistente con su forma canónica.
-- **Cuentas con PIN:** la primera vez que se usa un nombre se registra con un PIN numérico de 4 dígitos; después, entrar con ese nombre exige el mismo PIN. El servidor guarda solo un hash PBKDF2 del PIN y, tras validarlo, entrega un token de sesión que el navegador recuerda (`localStorage`) para cargar la cuenta automáticamente; «Cambiar de cuenta» lo revoca.
+## 2. Cuentas, Menús, Salas e Inicio
+- **Portada:** sin sesión activa se muestra el título, los botones «Registrarse» e «Iniciar Sesión» y la sección «Acerca del Juego».
+- **Registro:** `username` único **sin distinguir mayúsculas** (`Juan` = `JUAN`), contraseña de mínimo 6 caracteres y su confirmación (deben coincidir); cada campo de contraseña tiene un botón 👁️ para mostrarla. El cliente avisa en vivo si el nombre ya existe (consulta a la base de datos), si la contraseña es corta o si no coinciden; el servidor vuelve a validar todo.
+- **Inicio de sesión:** usuario + contraseña. El servidor guarda solo un hash `pbkdf2_hmac` (SHA-256 con sal) y, tras validar, entrega un token de sesión que el navegador recuerda (`localStorage`, nunca la contraseña) para cargar la cuenta automáticamente; «Cerrar sesión» lo revoca. 5 contraseñas incorrectas seguidas bloquean el nombre 60 s. Las cuentas creadas con el antiguo PIN de 4 dígitos siguen entrando con ese PIN como contraseña.
 - **Persistencia:** usuarios e historial se guardan en PostgreSQL si existe `DATABASE_URL`; si no, en SQLite (`data/parques_stats.db`).
-- La pre-sala muestra en tiempo real qué jugador ocupa cada color a todas las pestañas, registradas o no.
+- **Menú principal:** barra superior con el perfil, «Estadísticas» y «Cerrar sesión»; en el centro «Jugar», «Instrucciones» (reglas del juego) y «Opciones» (próximamente).
+- **Submenú «Jugar»:**
+  - *Sala Pública:* exactamente 10 salas fijas («Sala Pública #1» … «#10») en una cuadrícula en vivo con sus jugadores (p. ej. «2/4 Esperando») y nombres. Una sala con partida iniciada aparece «En curso 🔒» y al pulsarla se muestra el aviso de bloqueo; al terminar la partida se reinicia sola a 0/4.
+  - *Sala Privada:* «Crear Sala» genera una sala con un código único de 4 caracteres (con botón para copiarlo); «Unirse a una Sala» exige ese código. La sala desaparece cuando queda vacía.
+  - *Jugar con Bots:* crea una sala individual donde el jugador añade de 1 a 3 Bots. Solo estas salas admiten Bots.
+  - *Volver:* regresa al menú principal.
+- **Pre-sala:** al entrar a cualquier sala el jugador recibe el primer color libre y puede cambiarlo por otro libre (Rojo, Verde, Azul, Amarillo), ve en vivo a los demás jugadores y pulsa «Iniciar Partida». Un usuario solo puede estar en una sala a la vez.
+- **Salas independientes:** cada sala tiene su propio motor, semáforo de turnos, Bots, chat y temporizador; varias partidas corren a la vez.
 - La partida requiere mínimo 2 y máximo 4 jugadores con colores distintos.
-- Al iniciar la partida, se bloquea la entrada a nuevos jugadores hasta que finalice el juego actual.
+- Al iniciar la partida, la sala se bloquea a nuevos jugadores hasta que finalice el juego actual; al terminar, los jugadores vuelven al menú principal.
 - Se ejecuta la sincronización de relojes (Algoritmo de Berkeley) entre el servidor y los clientes activos.
 - **Ronda de dado inicial (fase `TIRO_INICIAL`, interactiva):** Cada jugador, cuando el semáforo le da el turno, pulsa «Lanzar dados» una vez; los demás quedan bloqueados. El puntaje mayor obtiene el primer turno; si hay empate, solo los empatados relanzan.
 
@@ -45,6 +53,6 @@
 - **Estadísticas:** Consultar top de jugadores con más victorias, historial reciente del usuario y probabilidad de victoria en vivo:
   `P(ganar) = 0.4 * (tasa_victorias_historica) + 0.6 * (progreso_porcentual_4_fichas_en_tablero)`.
   La tasa histórica se suaviza con Laplace: `(victorias + 1) / (partidas + 2)`. Para un jugador que no está en la partida en curso se reporta solo la tasa suavizada (buscador del modal de estadísticas).
-- **Bots:** en la pre-sala se añaden de 1 a 3 Bots (el color queda reservado mientras el Bot se conecta y la partida no puede iniciar hasta que entre) (Normal: oportunista, 20 % de segundas mejores jugadas; Difícil: Expecti-Maxⁿ). Las partidas con Bots cuentan para los humanos; los Bots no aparecen en el ranking. Si no queda ningún humano, la partida termina. No hay barreras en estas reglas.
+- **Bots:** en la pre-sala de «Jugar con Bots» se añaden de 1 a 3 Bots (el color queda reservado mientras el Bot se conecta y la partida no puede iniciar hasta que entre) (Normal: oportunista, 20 % de segundas mejores jugadas; Difícil: Expecti-Maxⁿ). Las partidas con Bots cuentan para los humanos; los Bots no aparecen en el ranking. Si no queda ningún humano, la partida termina. No hay barreras en estas reglas.
 - **Recomendador (motor Difícil):** evalúa planes completos del tiro con probabilidades exactas (36 tiros) y envía en privado al jugador en turno un consejo corto en lenguaje cotidiano (qué ficha, con qué dado y para qué: capturar, seguro, pasillo, Meta o avanzar), **sin números de casilla** (el tablero no los muestra), y el riesgo resumido como nivel (ninguno, bajo, medio, alto). Una IA generativa opcional solo reescribe ese consejo; los Bots no usan IA generativa.
 - **Recomendador (prioridades originales):** Función que recibe el estado del tablero y los dos valores de los dados, evalúa las jugadas legales priorizando (1. Coronar ficha, 2. Capturar rival, 3. Llegar a seguro, 4. Salir de cárcel, 5. Avanzar ficha más adelantada) y devuelve la jugada sugerida junto con una justificación en texto natural.

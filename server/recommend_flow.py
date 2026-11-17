@@ -31,8 +31,8 @@ log = logging.getLogger(__name__)
 class RecommendMixin:
     """Cola de recomendaciones (un hilo) + explicación asíncrona."""
 
-    def _init_ai(self) -> None:
-        self.llm = LLMService()
+    def _init_ai(self, llm: LLMService | None = None) -> None:
+        self.llm = llm or LLMService()   # compartido entre las salas
         self._rec_seq = 0
         self._rec_inline = os.getenv("AI_INLINE") == "1"  # pruebas
         self._rec_queue: queue.Queue = queue.Queue()

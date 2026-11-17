@@ -1,15 +1,17 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-// client_web/app.js – Estado del cliente y conexión WebSocket (puente → socket TCP).
+// client_web/app.js – Estado del cliente, conexión WebSocket (puente → socket TCP) y mensajes de la partida.
 // Cada pestaña abre su propio WebSocket, y el gateway le asigna su propio socket TCP.
+// Cuenta: account.js · Navegación: nav.js · Salas y pre-sala: rooms.js.
 "use strict";
 
 // ── Estado local (solo refleja lo que dice el servidor) ─────────────
 const S = {
-  ws: null, wsReady: false, myUser: "", myColor: "", selColor: "",
-  registered: false, playing: false, players: [], order: [], positions: {},
+  ws: null, wsReady: false, myUser: "", myColor: "", authed: false,
+  room: null, rooms: [], lobby: null, registered: false,   // registered = dentro de una sala
+  playing: false, players: [], order: [], positions: {},
   currentTurn: "", remaining: [], lastDice: null, jailAttempts: null,
   pendingCrown: false, crownable: [], turnOver: false, rollInFlight: false, rollAt: 0,
-  clockOffset: 0, clockSource: null, statsTab: "top_winners", lobby: null,
+  clockOffset: 0, clockSource: null, statsTab: "top_winners",
   initialPhase: false, initialRound: 1, turnDeadline: 0,
   isMyTurn() { return (this.playing || this.initialPhase) && this.currentTurn === this.myColor; },
   canRoll() {
@@ -22,16 +24,17 @@ const App = {
   connect() {
     const proto = location.protocol === "https:" ? "wss" : "ws";
     S.ws = new WebSocket(`${proto}://${location.host}/ws`);
-    S.ws.onopen = () => { S.wsReady = true; App.send("LOBBY_QUERY"); UI.validateLogin(); };
+    S.ws.onopen = () => { S.wsReady = true; Account.onOpen(); };
     S.ws.onmessage = e => {
       try { App.handle(JSON.parse(e.data)); } catch (ex) { console.error(ex); }
     };
     S.ws.onclose = () => {
-      S.wsReady = false;
-      const wasIn = S.registered;
+      const wasIn = S.authed;
+      S.wsReady = false; S.authed = false;
       App.resetLocal();
-      UI.screen("lobby"); UI.lobbyStep("login-step"); UI.validateLogin();
-      UI.toast(wasIn ? "Conexión perdida: vuelve a registrarte" : "Reconectando…", "warn");
+      UI.screen("shell"); Nav.go("loading");
+      $("loading-text").textContent = "Reconectando con el servidor…";
+      if (wasIn) UI.toast("Conexión perdida: reconectando…", "warn");
       setTimeout(App.connect, 2000);
     };
   },
@@ -40,19 +43,15 @@ const App = {
     S.ws.send(JSON.stringify({type, sender: S.myUser || "anon",
       timestamp: Date.now() / 1000 + S.clockOffset, payload: payload || {}}));
   },
+  /** Sale de la sala/partida en el cliente (la cuenta sigue iniciada). */
   resetLocal() {
-    Object.assign(S, {registered: false, playing: false, initialPhase: false, order: [], positions: {},
-      currentTurn: "", remaining: [], lastDice: null, jailAttempts: null,
-      pendingCrown: false, crownable: [], turnOver: false, rollInFlight: false, turnDeadline: 0});
+    Object.assign(S, {room: null, lobby: null, registered: false, playing: false, initialPhase: false,
+      players: [], order: [], positions: {}, currentTurn: "", remaining: [], lastDice: null,
+      jailAttempts: null, pendingCrown: false, crownable: [], turnOver: false, rollInFlight: false,
+      turnDeadline: 0});
   },
 
   // ── Intenciones del jugador ─────────────────────────────────────
-  login() {
-    S.myUser = Account.current ? Account.current.username : $("username").value.trim();
-    if (!S.myUser || !S.selColor || !Account.pinOk()) return;
-    S.myColor = S.selColor;
-    App.send("AUTH_LOGIN", {username: S.myUser, color: S.myColor, ...Account.credentials()});
-  },
   roll() {
     if (!S.canRoll()) {   // el botón no usa `disabled`: aquí se explica por qué no
       if (!S.playing && !S.initialPhase) return;
@@ -68,33 +67,16 @@ const App = {
 
   // ── Mensajes del servidor ───────────────────────────────────────
   handle(msg) {
-    const t = msg.type, p = msg.payload || {};
-    const H = App.handlers[t];
-    if (H) H(p);
+    const H = App.handlers[msg.type];
+    if (H) H(msg.payload || {});
     UI.turn();
   },
   handlers: {
-    LOBBY_STATE(p) {
-      S.lobby = p; S.players = p.players || [];
-      UI.renderLobby(p);
-      if (S.registered || S.playing) return;
-      UI.lobbyStep(p.started ? "blocked-step" : "login-step");
-    },
-    AUTH_OK(p) {
-      S.registered = true; S.myColor = p.your_color; S.myUser = p.username || S.myUser;
-      Account.onAuthOk(p);
-      $("lobby-error").textContent = ""; UI.lobbyStep("sala-step");
-      if (S.lobby) UI.renderLobby(S.lobby);
-    },
-    AUTH_FAIL(p) {
-      $("lobby-error").textContent = p.reason || "No se pudo registrar";
-      Account.onAuthFail(p);
-      if (p.locked) UI.lobbyStep("blocked-step");
-    },
-    PLAYER_JOINED(p) { UI.log(`${p.username} entró a la sala`, p.color); },
+    PLAYER_JOINED(p) { if (S.playing) UI.log(`${p.username} entró a la sala`, p.color); },
     GAME_STARTED(p) {
       if (!S.registered) return;
       S.players = p.players || S.players;
+      $("event-log").innerHTML = "";
       UI.screen("game"); UI.log("¡La partida comenzó! Sala bloqueada.");
     },
     SYNC_REQUEST() { App.send("SYNC_RESPONSE", {local_time: Date.now() / 1000}); },
@@ -186,12 +168,11 @@ const App = {
       S.order = S.order.filter(c => c !== p.color);
       UI.log(`${p.username} abandonó la partida`, p.color);
     },
-    GAME_OVER(p) {
+    GAME_OVER(p) {   // la sala se reinicia a 0/4 y todos vuelven al menú
       const wasPlaying = S.registered;
-      S.positions = p.positions || S.positions;
       App.resetLocal();
       if (wasPlaying) UI.gameOver(p);
-      UI.screen("lobby"); UI.lobbyStep("login-step");
+      UI.screen("shell"); Nav.go("menu");
     },
     STATS_RESPONSE(p) { Stats.render(p); },
     ERROR(p) { S.rollInFlight = false; UI.toast(p.reason || "Error", "err"); },
@@ -200,24 +181,9 @@ const App = {
 
 // ── Inicio ──────────────────────────────────────────────────────────
 document.addEventListener("DOMContentLoaded", () => {
-  document.querySelectorAll(".cbtn").forEach(b => b.addEventListener("click", () => {
-    if (b.disabled || S.registered) return;
-    document.querySelectorAll(".cbtn").forEach(x => x.classList.remove("sel"));
-    b.classList.add("sel"); S.selColor = b.dataset.color; UI.validateLogin();
-  }));
-  $("username").addEventListener("input", UI.validateLogin);
-  $("username").addEventListener("keydown", e => { if (e.key === "Enter") $("pin").focus(); });
-  $("pin").addEventListener("input", () => {
-    $("pin").value = $("pin").value.replace(/\D/g, "").slice(0, 4); UI.validateLogin();
-  });
-  $("pin").addEventListener("keydown", e => { if (e.key === "Enter") App.login(); });
-  $("btn-logout").addEventListener("click", () => Account.logout());
-  $("btn-connect").addEventListener("click", App.login);
-  $("btn-start").addEventListener("click", () => ((S.lobby || {}).count || 0) < 2
-    ? UI.toast("Se necesitan mínimo 2 jugadores (puedes añadir Bots)", "warn") : App.send("GAME_START"));
   $("btn-roll").addEventListener("click", App.roll);
   $("btn-stats").addEventListener("click", Stats.open);
-  $("btn-stats-lobby").addEventListener("click", Stats.open);
+  $("btn-stats-menu").addEventListener("click", Stats.open);
   $("prob-search").addEventListener("submit", Stats.searchProbability);
   document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => Stats.tab(t.dataset.q)));
   document.querySelectorAll("[data-close]").forEach(b =>
@@ -234,7 +200,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btn-roll").addEventListener("keyup", e => { if (e.code === "Space") e.preventDefault(); });
   setInterval(() => { UI.clock(); UI.turnTimer(); UI.rollBtn(); }, 250);
   initBoardInput();
-  UI.screen("lobby"); UI.lobbyStep("login-step");
-  Account.init();
+  UI.screen("shell"); Nav.go("loading");
   App.connect();
 });

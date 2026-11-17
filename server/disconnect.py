@@ -1,8 +1,10 @@
 # Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-# server/disconnect.py – Qué pasa cuando un jugador (humano o Bot) se desconecta.
-"""Mixin de ``ParquesServer``.  En el lobby libera el color; en partida
-avisa ``PLAYER_LEFT``, ajusta turnos y termina por abandono si queda un
-solo jugador o **ningún humano** (los Bots no juegan solos)."""
+# server/disconnect.py – Qué pasa cuando un jugador (humano o Bot) sale de la sala.
+"""Mixin de ``GameRoom``.  ``leave`` se usa al salir de la sala
+(``ROOM_LEAVE``), al cerrar sesión y al cortarse la conexión.  En la
+pre-sala libera el color; en partida avisa ``PLAYER_LEFT``, ajusta turnos
+y termina por abandono si queda un solo jugador o **ningún humano** (los
+Bots no juegan solos).  La cuenta (``session["username"]``) no se toca."""
 from __future__ import annotations
 
 from server.initial_roll import PHASE_INITIAL
@@ -10,12 +12,10 @@ from server.protocol import make_msg
 
 
 class DisconnectMixin:
-    """Limpieza de sesión, turnos y estado al cerrar una conexión."""
+    """Limpieza de asiento, turnos y estado al salir de la sala."""
 
-    def _on_disconnect(self, session: dict) -> None:
+    def leave(self, session: dict) -> None:
         with self._lock:
-            if session in self.sessions:
-                self.sessions.remove(session)
             user = session["username"]
             if not user or self.clients.get(user) is not session:
                 return
@@ -31,7 +31,7 @@ class DisconnectMixin:
                       self.pending_crown, self._sync_responses):
                 d.pop(color, None)
                 d.pop(user, None)
-            session["username"] = session["color"] = None
+            session["color"] = session["room"] = None
             self._invalidate_recommendation()
             humans = self._human_count()
             if not self.game_started:
@@ -57,3 +57,5 @@ class DisconnectMixin:
                 nc = self.turns.current_turn_color()
                 self.engine.reset_turn_state(nc)
                 self._bcast_turn_start()
+
+    _on_disconnect = leave   # nombre histórico

@@ -34,8 +34,7 @@ class BotSocket(threading.Thread):
         try:
             self._sock = socket.create_connection(self.addr, timeout=5)
             self._sock.settimeout(None)
-            self._send("AUTH_LOGIN", {"username": self.bot_name,
-                                      "color": self.color, **self.login})
+            self._hello()
             buf = b""
             while self._alive:
                 chunk = self._sock.recv(4096)
@@ -54,6 +53,11 @@ class BotSocket(threading.Thread):
             self.stop()
             if self.on_exit:
                 self.on_exit(self)
+
+    def _hello(self) -> None:
+        """Primer mensaje: el Bot entra a su sala con el ticket de un uso."""
+        self._send("AUTH_LOGIN", {"username": self.bot_name,
+                                  "color": self.color, **self.login})
 
     def stop(self) -> None:
         self._alive = False

@@ -12,32 +12,44 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 }
 ```
 
-- El servidor asocia el `username` a la **conexión** tras `AUTH_OK`. El campo `sender` de los mensajes del cliente es informativo: el servidor nunca lo usa para autorizar acciones.
+- El servidor asocia el `username` a la **conexión** tras `AUTH_OK` y, desde entonces, enruta sus mensajes a la sala en la que esté (`ROOM_JOINED`). El campo `sender` de los mensajes del cliente es informativo: el servidor nunca lo usa para autorizar acciones.
 - Los clientes web hablan JSON por WebSocket (`/ws`). El gateway abre **un socket TCP propio por pestaña** hacia el servidor y reenvía las líneas sin modificarlas. El puente es asíncrono (`asyncio`, sin un hilo por pestaña), así que ninguna pestaña abierta retrasa los mensajes de las demás.
 
 ## 2. Cliente → Servidor
 
 | type | payload | Notas |
 |---|---|---|
-| `LOBBY_QUERY` | `{}` | Permitido sin registro. Responde `LOBBY_STATE`. |
-| `AUTH_LOGIN` | `{username, color, pin? \| token?}` | `color` ∈ `red, green, blue, yellow`. `pin`: 4 dígitos (primera vez registra la cuenta; después debe coincidir). `token`: sesión recordada en el navegador (reemplaza al PIN). |
-| `AUTH_FORGET` | `{token}` | «Cambiar de cuenta»: revoca el token guardado. Permitido sin registro. |
-| `GAME_START` | `{}` | Solo jugadores registrados, con 2 a 4 jugadores. |
+| `AUTH_CHECK` | `{username}` | Sin sesión. Responde `AUTH_CHECK_RESULT` (¿el nombre está libre en la base de datos?). |
+| `AUTH_REGISTER` | `{username, password}` | Sin sesión. Nombre único sin distinguir mayúsculas; contraseña ≥ 6 caracteres. Responde `AUTH_OK` o `AUTH_FAIL`. |
+| `AUTH_LOGIN` | `{username, password \| token}` | Sin sesión. `token`: sesión recordada en el navegador (reemplaza a la contraseña). Los Bots envían `{username, color, bot_ticket}` y entran directo a su sala. |
+| `AUTH_LOGOUT` | `{token}` | «Cerrar sesión»: revoca el token, sale de la sala y deja la conexión sin usuario. |
+| `ROOMS_QUERY` | `{}` | Responde `ROOMS_STATE` (las 10 salas públicas). |
+| `ROOM_JOIN` | `{room_id}` o `{code}` | Entra a una sala pública (`public-1` … `public-10`) o a una privada por su código de 4 caracteres. Responde `ROOM_JOINED` o `ROOM_FAIL`. |
+| `ROOM_CREATE` | `{kind}` | `kind` ∈ `private` (con código), `bots` (individual). Crea la sala y entra en ella. |
+| `ROOM_LEAVE` | `{}` | Sale de la sala (en partida cuenta como abandono). Responde `ROOM_LEFT` y `ROOMS_STATE`. |
+| `LOBBY_QUERY` | `{}` | Dentro de una sala: responde su `LOBBY_STATE`. |
+| `COLOR_SELECT` | `{color}` | Pre-sala: cambia a otro color libre. `color` ∈ `red, green, blue, yellow`. |
+| `GAME_START` | `{}` | Jugadores de la sala, con 2 a 4 jugadores. |
 | `SYNC_RESPONSE` | `{local_time}` | Respuesta a `SYNC_REQUEST` (epoch en segundos). |
 | `ROLL_DICE` | `{}` | Solo el jugador en turno (semáforo). En la fase `TIRO_INICIAL` lanza el dado inicial. |
 | `DRAG_MOVE` | `{token_index, origin, destination, dice_value}` | `dice_value` ∈ {d1, d2, d1+d2}. Cada dado se puede jugar por separado (incluso sobre la ficha que acaba de capturar). `origin = -1` se rechaza: las fichas salen de la cárcel automáticamente con pares (ver `DICE_RESULT.jail_result`). |
 | `CROWN_SELECT` | `{token_index}` | Solo tras el premio de 3 pares (`crown_reward`). |
-| `BOT_ADD` / `BOT_REMOVE` | `{color, difficulty}` / `{color}` | Solo en la pre-sala. `difficulty` ∈ `normal, hard`; máximo 3 Bots. El Bot entra como cliente TCP con `AUTH_LOGIN {bot_ticket}`; el servidor espera su registro y responde `LOBBY_STATE` o `ERROR`. |
+| `BOT_ADD` / `BOT_REMOVE` | `{color, difficulty}` / `{color}` | Solo en la pre-sala de una sala `bots`. `difficulty` ∈ `normal, hard`; máximo 3 Bots. El Bot entra como cliente TCP con `AUTH_LOGIN {bot_ticket}`; el servidor espera su registro y responde `LOBBY_STATE` o `ERROR`. |
 | `CHAT_SEND` | `{text, client_id}` | Máx. 200 caracteres; 1 mensaje cada 1.2 s; `client_id` evita duplicados. |
-| `STATS_QUERY` | `{query_type, username?}` | Permitido **sin registro** (solo lectura). `top_winners`, `player_stats`, `match_history`, `player_probability`, `registered_users`, `live_probabilities` (o `win_probability`). |
+| `STATS_QUERY` | `{query_type, username?}` | Solo lectura. `top_winners`, `player_stats`, `match_history`, `player_probability`, `registered_users`, `live_probabilities` (o `win_probability`; fuera de una sala no hay progreso en vivo). |
 
 ## 3. Servidor → Cliente
 
 | type | payload |
 |---|---|
-| `LOBBY_STATE` | `{players:[{username,color,bot}], count, taken_colors, slots:[{color, username\|null, bot}], started, phase, bots, max_bots, min, max}`. `bot` ∈ `null, "normal", "hard"`. Se difunde a **todas** las conexiones (pre-sala en vivo). `phase` ∈ `LOBBY, SYNC, TIRO_INICIAL, JUEGO`. |
-| `AUTH_OK` | `{players, your_color, username, token, new_user, ai}`. `ai`: `{enabled, provider, model}` (nunca incluye claves). El cliente guarda `{username, token}` en `localStorage` (nunca el PIN). |
-| `AUTH_FAIL` | `{reason, locked?, field?, token_invalid?}`. `locked: true` indica partida en curso (sala bloqueada). `field: "pin"` señala un PIN inválido/incorrecto (5 fallos seguidos bloquean el nombre 60 s); `token_invalid: true` pide volver a escribir el PIN. Los nombres repetidos se rechazan sin distinguir mayúsculas. |
+| `AUTH_CHECK_RESULT` | `{username, available, reason}` |
+| `AUTH_OK` | `{username, token, new_user, ai}`. `ai`: `{enabled, provider, model}` (nunca incluye claves). El cliente guarda `{username, token}` en `localStorage` (nunca la contraseña). Le sigue un `ROOMS_STATE`. Para un Bot: `{room, your_color, username, players, ai}`. |
+| `AUTH_FAIL` | `{reason, field?, token_invalid?}`. `field` ∈ `username, password` señala el campo con error (nombre repetido o inválido, contraseña corta o incorrecta; 5 fallos seguidos bloquean el nombre 60 s); `token_invalid: true` pide iniciar sesión de nuevo. |
+| `ROOMS_STATE` | `{rooms:[{id, name, kind, count, max, players:[username], started, phase}]}`. Las 10 salas públicas; se difunde a los usuarios que están en el menú cada vez que una cambia. |
+| `ROOM_JOINED` | `{room:{id, kind, name, code, bots_allowed}, your_color, username, players, ai}`. `kind` ∈ `public, private, bots`; `code` solo en salas privadas. |
+| `ROOM_FAIL` | `{reason, locked?}`. `locked: true` indica partida en curso (sala bloqueada). También: sala llena, código inexistente, usuario ya sentado en otra sala. |
+| `ROOM_LEFT` | `{}` |
+| `LOBBY_STATE` | `{room, players:[{username,color,bot}], count, taken_colors, slots:[{color, username\|null, bot}], started, phase, bots, max_bots, min, max}`. `bot` ∈ `null, "normal", "hard"`. Se difunde a los jugadores de la sala (pre-sala en vivo). `phase` ∈ `LOBBY, SYNC, TIRO_INICIAL, JUEGO`. |
 | `PLAYER_JOINED` / `PLAYER_LEFT` | `{username, color, player_count?}` |
 | `GAME_STARTED` | `{players, ai}` |
 | `SYNC_REQUEST` | `{server_time}` |
@@ -52,7 +64,7 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `TURN_TIMEOUT` | `{color, username, seconds, phase}`. El jugador superó el límite del turno: a continuación el servidor juega por él **al azar** con los mensajes de siempre marcados con `auto: true` (`DICE_RESULT` si no había lanzado, `MOVE_OK` por cada dado, `CROWN_OK`; `INITIAL_DICE` si `phase: "initial"`) y termina con el `TURN_START` del siguiente jugador. |
 | `MOVE_FAIL` | `{reason}` |
 | `CROWN_OK` | `{success, color, username, token_index, positions}` |
-| `GAME_OVER` | `{winner, color, reason: "meta" \| "abandono", positions, bot_lines:[{username,color,text}]}`. Si no queda ningún humano la partida termina por abandono sin ganador. Luego el lobby se reabre y todos deben volver a registrarse. |
+| `GAME_OVER` | `{winner, color, reason: "meta" \| "abandono", positions, bot_lines:[{username,color,text}]}`. Si no queda ningún humano la partida termina por abandono sin ganador. Luego la sala queda vacía (0/4) y los jugadores vuelven al menú con su sesión iniciada. |
 | `STATS_RESPONSE` | `{query_type, …resultados}`. `player_probability` → `{username, matches, wins, win_rate, smoothed_rate, live_progress, probability, method}`; `registered_users` → `{results:[username]}`; usuario inexistente → `{error}`. |
 | `RECOMMENDATION` | **Privado**, solo al humano en turno: `{seq, token_index, origin, destination, dice_value, plan:[…], category, label, reason, summary, risk_level, risk_text, metrics:{captured, risk_before, risk_after, risk_hits, capture_chance_next, steps, safe}, options:[{rank, summary, delta, risk_after}], margin, alternatives, engine, ai:{enabled, provider, model, pending}}`. `reason`: consejo corto sin números de casilla (p. ej. «Usa el 3 con la ficha 1 para llevarla al seguro.»); `risk_level` ∈ `ninguno, bajo, medio, alto`. `DICE_RESULT.recommendation` y `MOVE_OK.recommendation` solo llevan avisos públicos (cárcel, coronar, sin jugadas) o `null`. |
 | `AI_EXPLANATION` | `{seq, text \| null, source}`. Consejo reescrito por la IA generativa para la recomendación `seq` (sin casillas ni porcentajes); `text: null` ⇒ queda el consejo del motor. |
@@ -60,9 +72,10 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `ERROR` | `{reason}` (por ejemplo, `"Bloqueado por semáforo: no es tu turno"`) |
 
 ## 4. Flujo de una partida
-1. Las pestañas envían `LOBBY_QUERY` y luego `AUTH_LOGIN`. El servidor difunde `LOBBY_STATE`.
-2. `GAME_START` (con 2 a 4 jugadores) produce `GAME_STARTED` y cierra el lobby.
-3. Berkeley: `SYNC_REQUEST`, `SYNC_RESPONSE` y `SYNC_RESULT` (reloj maestro externo NTP/HTTP).
-4. Fase `TIRO_INICIAL` (interactiva): `TURN_START{phase:"initial"}` habilita con el semáforo a un jugador a la vez (orden de asientos rojo, amarillo, azul, verde); ese jugador envía `ROLL_DICE` y todos reciben `INITIAL_DICE`. Si hay empate en el mayor puntaje, `INITIAL_TIE` y solo los empatados relanzan (`round` + 1). Al haber ganador: `TURN_ORDER`, `BOARD_STATE` y `TURN_START{phase:"game"}` para el ganador (3 intentos para sacar pares).
-5. Turno: `ROLL_DICE`, `DICE_RESULT`, después `DRAG_MOVE` y `MOVE_OK` por cada dado, y `TURN_START` del siguiente jugador.
-6. Fin: `GAME_OVER` y reapertura del lobby (`LOBBY_STATE` con `started: false`).
+1. La pestaña abre el socket y envía `AUTH_REGISTER` o `AUTH_LOGIN` (con el token guardado entra sola). El servidor responde `AUTH_OK` y `ROOMS_STATE`.
+2. Desde el menú: `ROOM_JOIN` (pública o privada con código) o `ROOM_CREATE` (privada o con Bots). El servidor responde `ROOM_JOINED` y difunde `LOBBY_STATE` en la sala y `ROOMS_STATE` a quienes están en el menú. En la pre-sala: `COLOR_SELECT`, `BOT_ADD`.
+3. `GAME_START` (con 2 a 4 jugadores) produce `GAME_STARTED` y bloquea la sala.
+4. Berkeley: `SYNC_REQUEST`, `SYNC_RESPONSE` y `SYNC_RESULT` (reloj maestro externo NTP/HTTP).
+5. Fase `TIRO_INICIAL` (interactiva): `TURN_START{phase:"initial"}` habilita con el semáforo a un jugador a la vez (orden de asientos rojo, amarillo, azul, verde); ese jugador envía `ROLL_DICE` y todos reciben `INITIAL_DICE`. Si hay empate en el mayor puntaje, `INITIAL_TIE` y solo los empatados relanzan (`round` + 1). Al haber ganador: `TURN_ORDER`, `BOARD_STATE` y `TURN_START{phase:"game"}` para el ganador (3 intentos para sacar pares).
+6. Turno: `ROLL_DICE`, `DICE_RESULT`, después `DRAG_MOVE` y `MOVE_OK` por cada dado, y `TURN_START` del siguiente jugador.
+7. Fin: `GAME_OVER`; la sala vuelve a 0/4 (`ROOMS_STATE` con `started: false`) y los jugadores regresan al menú.

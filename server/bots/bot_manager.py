@@ -1,11 +1,11 @@
 # Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 # server/bots/bot_manager.py – Alta y baja de Bots en la pre-sala.
-"""``BOT_ADD`` / ``BOT_REMOVE``: un jugador registrado añade de 1 a 3
-Bots eligiendo color libre y dificultad.
+"""``BOT_ADD`` / ``BOT_REMOVE``: en una sala «Jugar con Bots» el jugador
+añade de 1 a 3 Bots eligiendo color libre y dificultad.
 
 Cada Bot es un ``BotClient`` (hilo + socket TCP propio) que se conecta
 a este mismo servidor y se registra con un **ticket de un solo uso**
-guardado en memoria: los Bots no tienen cuenta, PIN ni token en la
+guardado en memoria: los Bots no tienen cuenta, contraseña ni token en la
 base de datos, y nadie más puede usar su nombre.
 
 ``add`` espera (sin tener ningún candado) a que el Bot quede registrado:
@@ -89,6 +89,11 @@ class BotManager:
         """Bots creados que todavía no terminan de registrarse."""
         with self._lock:
             return sum(1 for b in self._bots.values() if not b.joined.is_set())
+
+    def has_ticket(self, ticket: str) -> bool:
+        """¿Este ticket lo emitió esta sala? (el concentrador enruta al Bot)."""
+        with self._lock:
+            return ticket in self._tickets
 
     def redeem(self, ticket: str, username: str, color: str) -> str | None:
         """Valida el ticket (un solo uso) y devuelve la dificultad."""

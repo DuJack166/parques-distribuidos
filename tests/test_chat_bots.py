@@ -79,8 +79,9 @@ class TestPersonalities:
         assert is_reserved_name("bot pacho") and not is_reserved_name("Bob")
 
     def test_humans_cannot_register_bot_names(self, srv):  # noqa: F811
-        s = login(srv, "Bot Pacho", "red")
-        assert "reservados" in msgs(s, "AUTH_FAIL")[-1]["payload"]["reason"]
+        from server import auth
+        assert "reservados" in auth.validate_username("Bot Pacho")
+        assert not auth.register(srv.stats, "bot lucho", "secreta1")["ok"]
 
     def test_every_event_has_lines_for_both_personalities(self):
         assert set(NORMAL.lines) == set(HARD.lines)

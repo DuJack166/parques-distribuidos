@@ -3,7 +3,8 @@
 """
 Verifica que 2 clientes pueden:
   1. Conectarse al servidor TCP.
-  2. Registrarse (AUTH_LOGIN → AUTH_OK).
+  2. Registrarse (AUTH_REGISTER → AUTH_OK) y entrar a una sala pública
+     (ROOM_JOIN → ROOM_JOINED) eligiendo color (COLOR_SELECT).
   3. Iniciar la partida (GAME_START → GAME_STARTED).
   4. Sincronizar relojes con Berkeley (SYNC_REQUEST → SYNC_RESULT).
   5. Jugar la fase interactiva de dado inicial: cada jugador lanza en
@@ -22,7 +23,37 @@ import time
 import pytest
 
 from server.main import ParquesServer
-from client.network_client import NetworkClient
+from client.network_client import NetworkClient as _DesktopClient
+
+
+class NetworkClient(_DesktopClient):
+    """Cliente de red con el flujo actual: crea su cuenta, entra a la
+    «Sala Pública #1» y elige su color (el cliente de escritorio usa el
+    protocolo anterior; aquí solo se reutiliza su socket y su estado)."""
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self._seated = threading.Event()
+
+    def login(self, username, color, password="secreta1"):
+        self.username, self.color = username, color
+        for mtype, payload in (
+                ("AUTH_REGISTER", {"username": username, "password": password}),
+                ("ROOM_JOIN", {"room_id": "public-1"}),
+                ("COLOR_SELECT", {"color": color})):
+            self._send(self._make_msg(mtype, payload))
+        self._seated.wait(5)     # sentado con su color, o rechazado
+
+    def _handle(self, msg):
+        payload = msg.get("payload") or {}
+        if msg.get("type") == "LOBBY_STATE":
+            self.players = payload.get("players", [])
+            if any(p["username"] == self.username and p["color"] == self.color
+                   for p in self.players):
+                self._seated.set()
+        elif msg.get("type") in ("AUTH_FAIL", "ROOM_FAIL"):
+            self._seated.set()
+        super()._handle(msg)
 
 
 # ─── Utilidades ─────────────────────────────────────────────────────
@@ -119,11 +150,11 @@ class TestConnectionAndAuth:
         srv, c1, c2, port, msgs1, msgs2 = server_and_clients
 
         c1.connect("127.0.0.1", port)
-        c1.login("Alice", "red", "1234")
+        c1.login("Alice", "red")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs1))
 
         c2.connect("127.0.0.1", port)
-        c2.login("Bob", "green", "1234")
+        c2.login("Bob", "green")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs2))
 
         # Ambos ven al otro jugador
@@ -134,11 +165,11 @@ class TestConnectionAndAuth:
         srv, c1, c2, port, msgs1, msgs2 = server_and_clients
 
         c1.connect("127.0.0.1", port)
-        c1.login("Alice", "red", "1234")
+        c1.login("Alice", "red")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs1))
 
         c2.connect("127.0.0.1", port)
-        c2.login("Alice", "green", "1234")  # mismo username
+        c2.login("Alice", "green")  # mismo username
         assert _wait_for(lambda: any(t == "AUTH_FAIL" for t, _ in msgs2))
 
 
@@ -149,11 +180,11 @@ class TestBerkeleySync:
         srv, c1, c2, port, msgs1, msgs2 = server_and_clients
 
         c1.connect("127.0.0.1", port)
-        c1.login("Alice", "red", "1234")
+        c1.login("Alice", "red")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs1))
 
         c2.connect("127.0.0.1", port)
-        c2.login("Bob", "green", "1234")
+        c2.login("Bob", "green")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs2))
 
         # Iniciar partida
@@ -181,11 +212,11 @@ class TestInitialDiceAndTurnStart:
         srv, c1, c2, port, msgs1, msgs2 = server_and_clients
 
         c1.connect("127.0.0.1", port)
-        c1.login("Alice", "red", "1234")
+        c1.login("Alice", "red")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs1))
 
         c2.connect("127.0.0.1", port)
-        c2.login("Bob", "green", "1234")
+        c2.login("Bob", "green")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs2))
 
         c1.request_start()
@@ -221,11 +252,11 @@ class TestPlayOneTurnNoPanic:
         srv, c1, c2, port, msgs1, msgs2 = server_and_clients
 
         c1.connect("127.0.0.1", port)
-        c1.login("Alice", "red", "1234")
+        c1.login("Alice", "red")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs1))
 
         c2.connect("127.0.0.1", port)
-        c2.login("Bob", "green", "1234")
+        c2.login("Bob", "green")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs2))
 
         c1.request_start()
@@ -266,11 +297,11 @@ class TestPlayOneTurnNoPanic:
         srv, c1, c2, port, msgs1, msgs2 = server_and_clients
 
         c1.connect("127.0.0.1", port)
-        c1.login("Alice", "red", "1234")
+        c1.login("Alice", "red")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs1))
 
         c2.connect("127.0.0.1", port)
-        c2.login("Bob", "green", "1234")
+        c2.login("Bob", "green")
         assert _wait_for(lambda: any(t == "AUTH_OK" for t, _ in msgs2))
 
         c1.request_start()

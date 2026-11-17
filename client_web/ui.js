@@ -1,5 +1,5 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-// client_web/ui.js – Lobby, dashboard (turno/semáforo, dados, reloj, IA) y modales.
+// client_web/ui.js – Dashboard de la partida (turno/semáforo, dados, reloj, IA), avisos y fin de partida.
 "use strict";
 
 const $ = id => document.getElementById(id);
@@ -16,48 +16,10 @@ const UI = {
    *  propia condición (App.roll, Bots.add…). */
   setOff(el, off) { el.classList.toggle("off", !!off); el.setAttribute("aria-disabled", String(!!off)); },
 
-  // ── Pantallas ────────────────────────────────────────────────────
+  // ── Pantallas: "shell" (portada, menús, salas) o "game" (tablero) ──
   screen(name) {
-    $("lobby-overlay").hidden = name === "game";
+    $("shell").hidden = name === "game";
     $("game").hidden = name !== "game";
-  },
-  lobbyStep(step) {
-    for (const s of ["login-step", "sala-step", "blocked-step"]) $(s).hidden = s !== step;
-  },
-  renderLobby(st) {
-    // Pre-sala en vivo: el servidor difunde LOBBY_STATE a todas las pestañas
-    const owner = {};
-    (st.players || []).forEach(p => { owner[p.color] = p.username; });
-    document.querySelectorAll(".cbtn").forEach(b => {
-      const c = b.dataset.color, taken = c in owner;
-      b.disabled = taken && !(S.registered && c === S.myColor);
-      b.classList.toggle("taken", taken);
-      b.querySelector(".taken-by").textContent = taken ? `Ocupado por: ${owner[c]}` : "";
-      b.title = taken ? `${COLOR_ES[c]} – Ocupado por: ${owner[c]}` : `${COLOR_ES[c]} – Libre`;
-      if (b.disabled && b.classList.contains("sel")) { b.classList.remove("sel"); S.selColor = ""; }
-    });
-    const list = (st.players || []).map(p => `<li>${dot(p.color)}<b>${esc(p.username)}</b>
-      ${p.bot ? `<span class="botchip">🤖 ${BOT_LEVEL[p.bot] || p.bot}</span>` : ""}
-      <span class="muted">${COLOR_ES[p.color]}</span>${S.registered && p.username === S.myUser ? '<span class="you">tú</span>' : ""}
-      ${p.bot ? `<button class="ghost small bot-x" data-bot-remove="${p.color}" title="Quitar Bot">✕</button>` : ""}</li>`);
-    // Siempre 4 filas (ocupadas o libres): los botones no se mueven al entrar alguien
-    const rows = list.concat(Array(Math.max(0, 4 - list.length)).fill('<li class="empty">Puesto libre</li>')).join("");
-    $("player-list").innerHTML = rows;
-    $("presala-list").innerHTML = rows;
-    $("blocked-list").innerHTML = list.join("");
-    $("presala-count").textContent = `(${st.count || 0}/4)`;
-    $("lobby-live").innerHTML = (st.players || []).map(p => dot(p.color)).join("") +
-      `<span>${st.count || 0}/4 en la sala</span>`;
-    $("sala-count").textContent = `${st.count || 0}/4`;
-    UI.setOff($("btn-start"), (st.count || 0) < 2);
-    $("sala-hint").textContent = (st.count || 0) < 2
-      ? "Se necesitan mínimo 2 jugadores para iniciar (puedes añadir Bots)" : "¡Listos! Cualquier jugador puede iniciar";
-    if (typeof Bots !== "undefined") Bots.render(st);
-    UI.validateLogin();
-  },
-  validateLogin() {
-    UI.setOff($("btn-connect"), !($("username").value.trim() && S.selColor && S.wsReady &&
-      (typeof Account === "undefined" || Account.pinOk())));
   },
 
   // ── Dashboard ────────────────────────────────────────────────────

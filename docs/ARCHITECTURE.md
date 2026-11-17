@@ -8,9 +8,12 @@ Navegador ──WebSocket /ws──▶ server/web_gateway.py ──socket TCP (1
 
 | Módulo | Responsabilidad |
 |---|---|
-| `server/main.py` | Accept-loop TCP, sesiones, despacho de mensajes y desconexiones. |
-| `server/lobby.py` | Pre-sala en vivo (`LOBBY_STATE` con `slots`), registro y nombres únicos sin distinguir mayúsculas. |
-| `server/game_setup.py` | `GAME_START`, Berkeley (NTP `time.aws.com`), fin de partida y consultas de estadísticas. |
+| `server/main.py` | Concentrador: accept-loop TCP (un hilo por cliente), sesiones y enrutamiento de cada mensaje a la sala del jugador. |
+| `server/accounts.py`, `server/auth.py` | Cuentas: registro e inicio de sesión con contraseña (hash `pbkdf2_hmac`), consulta de nombre libre, tokens de sesión y bloqueo por intentos. |
+| `server/rooms.py` | Directorio de salas: 10 públicas fijas (`ROOMS_STATE` en vivo), privadas con código de 4 caracteres y salas individuales de Bots; una sala a la vez por usuario. |
+| `server/room.py` | `GameRoom`: el estado de **una** partida (motor, `TurnManager`, Bots, chat, temporizador); una instancia por sala, sin estado compartido. |
+| `server/lobby.py` | Pre-sala de la sala (`LOBBY_STATE` con `slots`): entrar, color libre automático y `COLOR_SELECT`, nombres únicos sin distinguir mayúsculas, Bots. |
+| `server/game_setup.py`, `server/stats_flow.py` | `GAME_START`, Berkeley (NTP `time.aws.com`), fin de partida (la sala vuelve a 0/4) y consultas de estadísticas. |
 | `server/initial_roll.py` | Fase interactiva `TIRO_INICIAL`: un jugador a la vez y desempate. |
 | `server/game_flow.py` | Acciones de turno (`ROLL_DICE`, `DRAG_MOVE`, `CROWN_SELECT`) bajo el semáforo. |
 | `server/turn_manager.py` | `threading.Semaphore(1)` + `Lock` + `Condition` de turnos. |
@@ -20,12 +23,14 @@ Navegador ──WebSocket /ws──▶ server/web_gateway.py ──socket TCP (1
 | `server/llm/` | IA generativa opcional (Gemini / OpenAI): `config`, `providers`, `service` (asyncio en hilo propio, timeout, caché, cortacircuitos), `guard` (rechaza cifras inventadas, casillas y porcentajes), `prompts`. Solo reescribe el consejo del recomendador. |
 | `server/recommend_flow.py`, `chat.py`, `disconnect.py` | Recomendación privada (consejo corto + nivel de riesgo) y su versión con IA; chat por TCP; desconexiones (sin humanos, la partida termina). |
 | `server/advisor_ai.py`, `advisor_risk.py` | Fachada compatible sobre `server/ai/`. |
-| `server/stats_db.py`, `db_backend.py` | Usuarios, PIN, sesiones e historial en PostgreSQL (`DATABASE_URL`) o SQLite. |
-| `server/auth.py` | PIN de 4 dígitos (hash PBKDF2), tokens de sesión y bloqueo por intentos. |
+| `server/stats_db.py`, `db_backend.py` | Usuarios, hash de contraseña, sesiones e historial en PostgreSQL (`DATABASE_URL`) o SQLite. |
 | `server/win_model.py` | Probabilidad de victoria (Laplace + SPEC §5). |
-| `client_web/` | Solo pinta el estado y envía intenciones (arrastre, dados, consultas). |
+| `client_web/` | Solo pinta el estado y envía intenciones. `nav.js` (pantallas), `account.js` (registro/sesión), `rooms.js` (salas y pre-sala), `content.js` (Acerca, Instrucciones, modales), `app.js` + `ui.js` + `render.js` (partida). |
+| `client/` | Cliente de escritorio pygame **heredado**: usa el protocolo anterior (PIN y sala única) y no se conecta al servidor actual. |
 
-Fases de la partida: `LOBBY → SYNC (Berkeley) → TIRO_INICIAL → JUEGO → LOBBY`.
+Flujo del usuario: `Portada → Registro / Inicio de sesión → Menú → Jugar (pública · privada · Bots) → Pre-sala → Partida → Menú`.
+
+Fases de la partida en cada sala: `LOBBY → SYNC (Berkeley) → TIRO_INICIAL → JUEGO → LOBBY`.
 
 ## Despliegue
 

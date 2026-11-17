@@ -84,6 +84,23 @@ class TurnManager:
                 self._turn_index = 0
             return color
 
+    def change_color(self, username: str, color: str) -> None:
+        """Cambia el color de *username* en la pre-sala (conserva su puesto)."""
+        with self._lock:
+            if self._started:
+                raise ValueError("La partida ya inició.")
+            if color not in _VALID_COLORS:
+                raise ValueError(f"Color inválido: {color}")
+            if any(p["color"] == color for p in self._players):
+                raise ValueError(f"El color ya está ocupado: {color}")
+            player = next((p for p in self._players
+                           if p["username"] == username), None)
+            if player is None:
+                raise ValueError(f"Jugador no registrado: {username}")
+            self._conditions.pop(player["color"], None)
+            player["color"] = color
+            self._conditions[color] = threading.Condition(self._lock)
+
     # ── Orden de turnos ─────────────────────────────────────────────
 
     def set_turn_order(self, dice_results: dict[str, int]) -> None:

@@ -1,12 +1,15 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-// client_web/account.js – Cuenta recordada en localStorage (nombre + token de sesión).
-// El PIN nunca se guarda en el navegador: tras validarlo, el servidor entrega un
-// token aleatorio que permite volver a entrar sin escribir el PIN.
+// client_web/account.js – Cuenta: registro, inicio de sesión, sesión recordada y cierre.
+// La contraseña nunca se guarda en el navegador: tras validarla, el servidor entrega un
+// token aleatorio que queda en localStorage para cargar la cuenta sola al volver.
+// El servidor valida todo de nuevo (nombre único en la base de datos, mínimo 6 caracteres).
 "use strict";
 
 const Account = {
-  KEY: "parques.account.v1",
-  current: null,  // {username, token}
+  KEY: "parques.account.v2",
+  stored: null,                          // {username, token}
+  name: {value: "", ok: false},          // último nombre comprobado en el servidor
+  timer: null,
 
   load() {
     try {
@@ -15,50 +18,133 @@ const Account = {
     } catch (e) { return null; }
   },
   store(a) { try { localStorage.setItem(this.KEY, JSON.stringify(a)); } catch (e) { /* modo privado */ } },
-  wipe() { try { localStorage.removeItem(this.KEY); } catch (e) { /* modo privado */ } },
+  wipe() { this.stored = null; try { localStorage.removeItem(this.KEY); } catch (e) { /* modo privado */ } },
 
-  init() {
-    this.current = this.load();
-    if (this.current) $("username").value = this.current.username;
-    this.render();
+  clean: s => s.trim().split(/\s+/).join(" "),
+  hint(id, text, ok) {
+    const el = $(id);
+    el.textContent = text;
+    el.className = "hint" + (text && ok !== undefined ? (ok ? " ok" : " bad") : "");
   },
 
-  render() {
-    const a = this.current;
-    $("account-chip").hidden = !a;
-    $("name-fields").hidden = !!a;
-    if (a) $("account-name").textContent = a.username;
-    UI.validateLogin();
+  /** WebSocket abierto: entra sola con la sesión guardada o muestra la portada. */
+  onOpen() {
+    this.stored = this.load();
+    if (!this.stored) return Nav.go("landing");
+    $("loading-text").textContent = "Cargando tu sesión…";
+    App.send("AUTH_LOGIN", {username: this.stored.username, token: this.stored.token});
   },
 
-  // Credenciales para AUTH_LOGIN: token guardado o PIN escrito
-  credentials() {
-    return this.current ? {token: this.current.token} : {pin: $("pin").value.trim()};
+  // ── Registro: validación en vivo ────────────────────────────────
+  onNameInput() {
+    const name = Account.clean($("reg-user").value);
+    clearTimeout(Account.timer);
+    Account.name = {value: name.toLowerCase(), ok: false};
+    Account.hint("reg-user-hint", name ? "Comprobando disponibilidad…" : "");
+    if (name) Account.timer = setTimeout(() => App.send("AUTH_CHECK", {username: name}), 300);
+    Account.validateRegister();
   },
-  pinOk() { return !!this.current || /^\d{4}$/.test($("pin").value.trim()); },
+  onCheck(p) {   // AUTH_CHECK_RESULT: respuesta de la base de datos
+    if ((p.username || "").toLowerCase() !== Account.clean($("reg-user").value).toLowerCase()) return;
+    Account.name = {value: p.username.toLowerCase(), ok: !!p.available};
+    Account.hint("reg-user-hint", p.available ? "✓ Nombre disponible" : `✗ ${p.reason}`, !!p.available);
+    Account.validateRegister();
+  },
+  validateRegister() {
+    const p1 = $("reg-pass").value, p2 = $("reg-pass2").value;
+    Account.hint("reg-pass-hint", !p1 ? "" : p1.length < 6
+      ? `✗ Mínimo 6 caracteres (faltan ${6 - p1.length})` : "✓ Contraseña válida", p1.length >= 6);
+    Account.hint("reg-pass2-hint", !p2 ? "" : p1 !== p2
+      ? "✗ Las contraseñas no coinciden" : "✓ Las contraseñas coinciden", p1 === p2);
+    const ok = Account.name.ok && p1.length >= 6 && p1 === p2;
+    UI.setOff($("btn-register"), !ok);
+    return ok;
+  },
+  submitRegister(e) {
+    e.preventDefault();
+    const name = Account.clean($("reg-user").value), p1 = $("reg-pass").value, p2 = $("reg-pass2").value;
+    const error = !name ? "Escribe un nombre de usuario"
+      : p1.length < 6 ? "La contraseña debe tener mínimo 6 caracteres"
+      : p1 !== p2 ? "Las contraseñas no coinciden"
+      : !Account.name.ok ? "Elige un nombre de usuario disponible" : "";
+    $("reg-error").textContent = error;
+    if (!error) App.send("AUTH_REGISTER", {username: name, password: p1});
+  },
 
+  // ── Inicio de sesión ────────────────────────────────────────────
+  validateLogin() {
+    UI.setOff($("btn-login"), !(Account.clean($("login-user").value) && $("login-pass").value));
+  },
+  submitLogin(e) {
+    e.preventDefault();
+    const name = Account.clean($("login-user").value), pass = $("login-pass").value;
+    $("login-error").textContent = name && pass ? "" : "Escribe tu usuario y tu contraseña";
+    if (name && pass) App.send("AUTH_LOGIN", {username: name, password: pass});
+  },
+
+  // ── Respuestas del servidor ─────────────────────────────────────
   onAuthOk(p) {
-    if (p.token) {
-      this.current = {username: p.username, token: p.token};
-      this.store(this.current);
-    }
-    $("pin").value = "";
-    if (p.new_user) UI.toast(`Cuenta creada: recuerda tu PIN, ${p.username}`, "ok");
-    this.render();
+    S.authed = true; S.myUser = p.username;
+    this.stored = {username: p.username, token: p.token};
+    this.store(this.stored);
+    $("profile-name").textContent = p.username;
+    for (const id of ["reg-user", "reg-pass", "reg-pass2", "login-user", "login-pass"]) $(id).value = "";
+    for (const id of ["reg-user-hint", "reg-pass-hint", "reg-pass2-hint"]) Account.hint(id, "");
+    $("reg-error").textContent = $("login-error").textContent = "";
+    Account.validateRegister(); Account.validateLogin();
+    if (p.new_user) UI.toast(`¡Cuenta creada! Bienvenido, ${p.username}`, "ok");
+    Nav.go("menu");
   },
-
   onAuthFail(p) {
-    if (p.token_invalid) {  // token revocado o de otra base: pedir PIN
-      this.current = null; this.wipe(); this.render();
+    if (p.token_invalid) {   // token revocado o de otra base: volver a iniciar sesión
+      this.wipe(); Nav.go("landing");
+      return UI.toast(p.reason || "Inicia sesión de nuevo", "warn");
     }
-    if (p.field === "pin") { $("pin").value = ""; $("pin").focus(); }
+    const register = Nav.current === "register";
+    $(register ? "reg-error" : "login-error").textContent = p.reason || "No se pudo iniciar sesión";
+    if (register && p.field === "username") {
+      Account.name.ok = false;
+      Account.hint("reg-user-hint", `✗ ${p.reason}`, false);
+      Account.validateRegister();
+    }
+    if (!register && p.field === "password") { $("login-pass").value = ""; $("login-pass").focus(); Account.validateLogin(); }
+    if (Nav.current === "loading") Nav.go("landing");
   },
 
-  // «Cambiar de cuenta»: revoca el token en el servidor y limpia el navegador
+  /** «Cerrar sesión»: revoca el token en el servidor y limpia el navegador. */
   logout() {
-    if (this.current) App.send("AUTH_FORGET", {token: this.current.token});
-    this.current = null; this.wipe();
-    $("username").value = ""; $("pin").value = ""; $("lobby-error").textContent = "";
-    this.render(); $("username").focus();
+    App.send("AUTH_LOGOUT", {token: this.stored ? this.stored.token : ""});
+    this.wipe();
+    S.authed = false; S.myUser = "";
+    App.resetLocal();
+    Nav.go("landing");
+  },
+
+  /** Botón del ojo: muestra u oculta la contraseña de su campo. */
+  toggleEye(btn) {
+    const input = $(btn.dataset.eye), show = input.type === "password";
+    input.type = show ? "text" : "password";
+    btn.textContent = show ? "🙈" : "👁️";
+    btn.setAttribute("aria-pressed", String(show));
+    input.focus();
   },
 };
+
+App.handlers.AUTH_OK = p => Account.onAuthOk(p);
+App.handlers.AUTH_FAIL = p => Account.onAuthFail(p);
+App.handlers.AUTH_CHECK_RESULT = p => Account.onCheck(p);
+
+document.addEventListener("DOMContentLoaded", () => {
+  $("reg-user").addEventListener("input", Account.onNameInput);
+  $("reg-pass").addEventListener("input", Account.validateRegister);
+  $("reg-pass2").addEventListener("input", Account.validateRegister);
+  $("register-form").addEventListener("submit", Account.submitRegister);
+  $("login-user").addEventListener("input", Account.validateLogin);
+  $("login-pass").addEventListener("input", Account.validateLogin);
+  $("login-form").addEventListener("submit", Account.submitLogin);
+  $("btn-logout").addEventListener("click", () => Account.logout());
+  document.addEventListener("click", e => {
+    const b = e.target.closest("[data-eye]");
+    if (b) Account.toggleEye(b);
+  });
+});
