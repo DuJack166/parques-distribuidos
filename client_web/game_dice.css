@@ -1,0 +1,112 @@
+/* Archivo generado con asistencia de IA (Claude) – Trazabilidad académica. */
+/* client_web/game_dice.css – Parqués Cósmico: dados 3D cósmicos (dice3d.js), botón
+   «Lanzar dados», modales holográficos (Configuración con el reloj de Berkeley, historial,
+   salir, estadísticas) y la versión apilada en pantallas angostas.  Solo visual. */
+
+/* ── Dados 3D ──────────────────────────────────────────────────── */
+.hud-dice { display: flex; flex-direction: column; gap: 10px; }
+.dice-head { justify-content: space-between; width: 100%; }
+.dice-head > span { display: inline-flex; align-items: center; gap: 6px; }
+.hud .dice-row { display: flex; justify-content: center; gap: 34px; height: 112px; align-items: center; margin: 0; }
+.die3d { --d: 64px; position: relative; width: var(--d); height: var(--d); perspective: 520px;
+  animation: zero-g 6s ease-in-out var(--float-delay, 0s) infinite; }
+@keyframes zero-g { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); } 50% { transform: translate3d(0, -8px, 0) rotate(3deg); } }
+.die3d::before { content: ""; position: absolute; inset: -38%; border-radius: 50%; pointer-events: none; opacity: .55;
+  background: radial-gradient(circle, rgba(103, 232, 249, .3), rgba(139, 92, 246, .14) 45%, transparent 68%);
+  transition: opacity .3s; }
+.die3d.rolling::before { opacity: 1; }
+.die3d .tilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-15deg) rotateY(20deg); }
+.die3d .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
+.die3d .face { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 3px;
+  padding: 11px; border-radius: 12px; backface-visibility: hidden;
+  background: radial-gradient(circle at 28% 22%, rgba(150, 170, 255, .38), transparent 55%),
+    linear-gradient(145deg, #1d2356 0%, #0c1030 58%, #05071a 100%);
+  box-shadow: inset 0 0 0 1.5px rgba(103, 232, 249, .8), inset 0 0 16px rgba(139, 92, 246, .5); }
+.die3d .face i { border-radius: 50%; }
+.die3d .face i.on { background: radial-gradient(circle, #fff 0 20%, #a5f3fc 42%, #22d3ee 72%);
+  box-shadow: 0 0 6px #22d3ee, 0 0 12px rgba(34, 211, 238, .55); }
+.die3d .f2 i.on, .die3d .f4 i.on, .die3d .f6 i.on { background: radial-gradient(circle, #fff 0 20%, #ddd6fe 42%, #a78bfa 72%);
+  box-shadow: 0 0 6px #a78bfa, 0 0 12px rgba(167, 139, 250, .6); }
+.die3d.idle .face i.on { opacity: .35; }
+/* Destello al aterrizar (escala + opacidad) */
+.die3d .burst { position: absolute; inset: -30%; border-radius: 50%; pointer-events: none; opacity: 0;
+  box-shadow: 0 0 0 2px rgba(165, 243, 252, .9), 0 0 24px rgba(103, 232, 249, .7); }
+.die3d.landed .burst { animation: burst .6s ease-out .8s; }
+@keyframes burst { from { opacity: .9; transform: scale(.45); } to { opacity: 0; transform: scale(1.45); } }
+
+/* ── Lanzar dados ──────────────────────────────────────────────── */
+.roll-btn { position: relative; display: flex; align-items: center; justify-content: center; gap: 10px; width: 100%; padding: 15px;
+  overflow: hidden; border: 2px solid transparent; border-radius: 14px;
+  font: 700 15px var(--hud); letter-spacing: 2px; white-space: nowrap; text-transform: uppercase; color: #fff;
+  background: linear-gradient(180deg, rgba(20, 22, 64, .92), rgba(10, 12, 38, .92)) padding-box,
+    linear-gradient(120deg, #67e8f9, #8b5cf6 55%, #3b82f6) border-box;
+  box-shadow: 0 0 0 3px rgba(103, 232, 249, .1), 0 0 26px rgba(139, 92, 246, .35);
+  transition: transform .5s var(--spring), opacity .25s, filter .25s; }
+.roll-btn [data-icon] { font-size: 20px; color: #a5f3fc; }
+.roll-btn kbd { letter-spacing: 0; text-transform: none; }
+.roll-btn::after { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
+  background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .28) 50%, transparent 65%); }
+.roll-btn:not(.off):hover::after { animation: sweep-x 1.4s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes sweep-x { to { transform: translateX(120%); } }
+.roll-btn:not(.off):active { transform: scale(.96); transition-duration: .08s; }
+.roll-btn.off { opacity: .42; filter: saturate(.35); box-shadow: none; }
+.hud .dice-status { display: flex; flex-direction: column; align-items: center; gap: 2px; margin: 0; font-size: 12.5px; }
+.hud .crown { display: flex; align-items: center; gap: 8px; margin: 0; }
+.hud .crown [data-icon] { font-size: 18px; color: var(--gold); }
+
+/* ── Modales holográficos ──────────────────────────────────────── */
+.modal { background: rgba(2, 5, 14, .55); backdrop-filter: blur(3px); -webkit-backdrop-filter: blur(3px); }
+.modal-card.holo { position: relative; border: 0; border-radius: 16px;
+  background: linear-gradient(180deg, rgba(16, 24, 56, .8), rgba(6, 10, 28, .8));
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .26), 0 30px 80px rgba(0, 0, 0, .5);
+  backdrop-filter: blur(16px) saturate(1.2); -webkit-backdrop-filter: blur(16px) saturate(1.2);
+  animation: modal-in .28s cubic-bezier(.16, 1, .3, 1); }
+@keyframes modal-in { from { opacity: 0; transform: scale(.96) translateY(8px); } }
+.modal-card.holo h3 { display: flex; align-items: center; gap: 10px; font: 700 18px var(--display); letter-spacing: 1.5px; }
+.modal-card.holo h3 [data-icon] { font-size: 20px; color: var(--cyan); }
+.modal-card.holo .lobby-icon { font-size: 44px; color: var(--gold); }
+.ghost.x { width: 34px; height: 34px; padding: 0; display: grid; place-items: center; font-size: 16px; }
+.set-group { margin-top: 14px; padding: 14px 16px; border-radius: 12px; background: rgba(4, 8, 22, .5);
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .14); }
+.set-group h4 { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; font: 600 12px var(--hud);
+  letter-spacing: 2px; text-transform: uppercase; color: #a5f3fc; }
+.toggle { display: flex; align-items: center; gap: 12px; padding: 7px 0; cursor: pointer; font-size: 14px; }
+.toggle input { position: absolute; opacity: 0; pointer-events: none; }
+.toggle .sw { position: relative; flex: none; width: 40px; height: 22px; border-radius: 11px; background: rgba(148, 163, 184, .25);
+  box-shadow: inset 0 0 0 1px rgba(148, 163, 184, .35); transition: background-color .2s; }
+.toggle .sw::after { content: ""; position: absolute; top: 3px; left: 3px; width: 16px; height: 16px; border-radius: 50%;
+  background: #e2e8f0; transition: transform .35s var(--spring); }
+.toggle input:checked + .sw { background: rgba(34, 211, 238, .55); }
+.toggle input:checked + .sw::after { transform: translateX(18px); }
+.toggle input:focus-visible + .sw { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.clock-mod .clock-row { display: flex; align-items: baseline; justify-content: space-between; gap: 12px; }
+.clock-mod #clock-time { font: 800 34px/1.1 ui-monospace, Menlo, monospace; letter-spacing: 1px; text-shadow: 0 0 18px rgba(103, 232, 249, .45); }
+.clock-state { display: inline-flex; align-items: center; gap: 7px; font-size: 12.5px; color: #cbd5e1; }
+.led-dot { width: 9px; height: 9px; border-radius: 50%; background: #64748b; }
+.led-dot.ok { background: #22c55e; box-shadow: 0 0 8px #22c55e; animation: blink 2s ease-in-out infinite; }
+.led-dot.warn { background: #f59e0b; box-shadow: 0 0 8px #f59e0b; }
+.clock-meta { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 8px; font-size: 12.5px; color: #94a3b8; }
+.clock-meta b { color: #e2e8f0; }
+.history-list { list-style: none; display: flex; flex-direction: column; gap: 5px; max-height: 60vh; overflow-y: auto; }
+.leave-row { display: flex; justify-content: center; gap: 10px; margin-top: 16px; }
+.leave-row .ghost { padding: 9px 16px; }
+
+/* ── Pantallas angostas: la nave arriba y el HUD debajo ────────── */
+@media (max-width: 1000px) {
+  html, body { overflow: auto; height: auto; }
+  #game { position: relative; inset: auto; min-height: 100vh; --side: 0px;
+    --bw: min(calc(100vw * .7679 - 8px), calc(100vh * .8753)); }
+  #board-col { position: relative; inset: auto; height: calc(var(--bw) * 1.1424); padding: calc(var(--bw) * .0875) 0 0; align-items: flex-start; }
+  #panel.hud { position: static; display: grid; gap: 16px; padding: 0 16px 40px; pointer-events: auto; }
+  .hud-top { position: fixed; top: 8px; left: 12px; right: 12px; z-index: 6; }
+  .hud-plate { display: none; }
+  .hud-left, .hud-right { position: static; width: auto; }
+  .hud-right .feed { width: auto; align-self: stretch; }
+  .chat-panel { width: min(360px, calc(100vw - 32px)); }
+  .hud-top { grid-template-columns: 1fr auto; }
+  #board-col { margin-top: 48px; }
+}
+@media (max-width: 520px) { .pill-txt { display: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .die3d, .die3d.landed .burst, .hud .lock.open::after, .hud-turn.urgent .ring, .hud #event-log li:first-child { animation: none; }
+}

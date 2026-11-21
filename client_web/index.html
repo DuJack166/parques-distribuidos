@@ -1,41 +1,44 @@
 <!DOCTYPE html>
 <!-- Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica. -->
-<!-- client_web/index.html – Cliente web de Parqués Distribuido UTP: portada, cuenta, menús, salas y juego. -->
+<!-- client_web/index.html – Cliente web de Parqués Cósmico (Parqués Distribuido UTP): portada, cuenta, menús, salas y juego. -->
 <html lang="es">
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Parqués Distribuido UTP</title>
-  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>🎲</text></svg>">
+  <title>Parqués Cósmico · UTP</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><path d='M50 6c16 16 22 40 22 62v18H28V68C28 46 34 22 50 6z' fill='%23dfe5ff'/><ellipse cx='50' cy='46' rx='9' ry='12' fill='%2338bdf8'/><path d='M28 66 10 88h18zM72 66l18 22H72z' fill='%236d5ce8'/><path d='M38 88q4 10 6 10q2 0 6-10zM50 88q4 10 6 10q2 0 6-10z' fill='%2322d3ee'/></svg>">
   <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/screens.css">
+  <link rel="stylesheet" href="/static/cosmic.css"><link rel="stylesheet" href="/static/cosmic_fx.css"><link rel="stylesheet" href="/static/menu_hud.css"><link rel="stylesheet" href="/static/menu_hero.css"><link rel="stylesheet" href="/static/menu_forms.css"><link rel="stylesheet" href="/static/game_hud.css"><link rel="stylesheet" href="/static/game_dice.css"><link rel="stylesheet" href="/static/game_howto.css">
 </head>
 <body>
+  <div id="cosmos" aria-hidden="true"></div><canvas id="menu-fx" aria-hidden="true"></canvas>
 
   <!-- ── PANTALLAS FUERA DE LA PARTIDA ─────────────────────────── -->
   <div id="shell">
     <header id="topbar" hidden>
-      <span class="brand">🎲 PARQUÉS <span class="accent">UTP</span></span>
-      <span class="profile" title="Sesión iniciada">👤 <b id="profile-name"></b></span>
-      <button id="btn-stats-menu" class="ghost">📊 Estadísticas</button>
-      <button id="btn-logout" class="ghost">Cerrar sesión</button>
+      <span class="brand"><span class="brand-ship" data-icon="ship"></span>PARQUÉS <span class="accent">CÓSMICO</span></span>
+      <span class="pilot" title="Sesión iniciada"><span class="pilot-avatar" data-icon="avatar"></span><span class="pilot-id"><small>Piloto</small><b id="profile-name"></b></span><span class="led" aria-label="En línea"></span></span>
+      <button id="btn-stats-menu" class="hud-chip chip-stats" type="button" aria-label="Estadísticas"><span data-icon="stats"></span><span class="chip-txt">Estadísticas</span></button>
+      <button id="btn-logout" class="hud-chip chip-logout" type="button" aria-label="Cerrar sesión"><span data-icon="logout"></span><span class="chip-txt">Cerrar sesión</span></button>
     </header>
+    <!-- Título protagonista del menú principal y del submenú «Jugar» -->
+    <div id="menu-hero" class="hero-title">
+      <h1 class="cosmic-title" data-text="PARQUÉS CÓSMICO"><span class="t-metal">PARQUÉS</span> <span class="t-neon">CÓSMICO</span></h1></div>
 
     <section id="view-loading" class="view narrow center">
-      <div class="logo">🎲</div><p class="muted" id="loading-text">Conectando con el servidor…</p>
+      <div class="logo ship-wrap small" data-icon="ship"></div><p class="muted" id="loading-text">Conectando con el servidor…</p>
     </section>
 
     <!-- Portada -->
     <section id="view-landing" class="view wide" hidden>
-      <div class="hero">
-        <div class="logo">🎲</div>
-        <h1>PARQUÉS DISTRIBUIDO</h1>
-        <p class="muted">Universidad Tecnológica de Pereira · Sistemas Distribuidos</p>
+      <div class="hero hero-title">
+        <div class="hole-anchor" aria-hidden="true"></div><h1 class="cosmic-title" data-text="PARQUÉS CÓSMICO"><span class="t-metal">PARQUÉS</span> <span class="t-neon">CÓSMICO</span></h1>
+        <p class="hero-sub">Universidad Tecnológica de Pereira <i></i> Sistemas Distribuidos</p>
         <div class="hero-actions">
-          <button class="primary" data-go="register">Registrarse</button>
-          <button class="secondary" data-go="login">Iniciar Sesión</button>
+          <button class="tac-btn tac-primary" data-go="register"><span>Registrarse</span></button><button class="tac-btn" data-go="login"><span>Iniciar Sesión</span></button>
         </div>
       </div>
       <div id="about" class="panel"></div>
@@ -50,11 +53,11 @@
         <p id="reg-user-hint" class="hint" aria-live="polite"></p>
         <label for="reg-pass">Contraseña</label>
         <div class="pass"><input id="reg-pass" type="password" maxlength="128" placeholder="Mínimo 6 caracteres" autocomplete="new-password">
-          <button type="button" class="eye" data-eye="reg-pass" aria-label="Mostrar u ocultar la contraseña">👁️</button></div>
+          <button type="button" class="eye" data-eye="reg-pass" aria-label="Mostrar u ocultar la contraseña"><span data-icon="eye"></span></button></div>
         <p id="reg-pass-hint" class="hint" aria-live="polite"></p>
         <label for="reg-pass2">Confirmar contraseña</label>
         <div class="pass"><input id="reg-pass2" type="password" maxlength="128" placeholder="Escríbela otra vez" autocomplete="new-password">
-          <button type="button" class="eye" data-eye="reg-pass2" aria-label="Mostrar u ocultar la confirmación">👁️</button></div>
+          <button type="button" class="eye" data-eye="reg-pass2" aria-label="Mostrar u ocultar la confirmación"><span data-icon="eye"></span></button></div>
         <p id="reg-pass2-hint" class="hint" aria-live="polite"></p>
         <p id="reg-error" class="err" role="alert"></p>
         <button id="btn-register" class="primary off" aria-disabled="true" type="submit">Registrarse</button>
@@ -71,7 +74,7 @@
         <input id="login-user" type="text" maxlength="20" placeholder="Tu nombre de usuario" autocomplete="username">
         <label for="login-pass">Contraseña</label>
         <div class="pass"><input id="login-pass" type="password" maxlength="128" placeholder="Tu contraseña" autocomplete="current-password">
-          <button type="button" class="eye" data-eye="login-pass" aria-label="Mostrar u ocultar la contraseña">👁️</button></div>
+          <button type="button" class="eye" data-eye="login-pass" aria-label="Mostrar u ocultar la contraseña"><span data-icon="eye"></span></button></div>
         <p id="login-error" class="err" role="alert"></p>
         <button id="btn-login" class="primary off" aria-disabled="true" type="submit">Iniciar Sesión</button>
         <button class="link" type="button" data-go="register">¿No tienes cuenta? Regístrate</button>
@@ -81,22 +84,22 @@
 
     <!-- Menú principal -->
     <section id="view-menu" class="view narrow center" hidden>
-      <h2 class="title">Menú Principal</h2>
+      <h2 class="hud-label">Menú Principal</h2>
       <div class="menu">
-        <button class="primary big" data-go="play">🎮 Jugar</button>
-        <button class="secondary big" data-go="instructions">📖 Instrucciones</button>
-        <button class="secondary big" data-go="options">⚙️ Opciones</button>
+        <button class="hud-btn hud-main" data-go="play"><span class="hud-ico" data-icon="play"></span><span class="hud-txt"><b>Jugar</b><small>Salas públicas, privadas o contra Bots</small></span></button>
+        <button class="hud-btn" data-go="instructions"><span class="hud-ico" data-icon="book"></span><span class="hud-txt"><b>Instrucciones</b><small>Reglas del Parqués y del recomendador</small></span></button>
+        <button class="hud-btn" data-go="options"><span class="hud-ico" data-icon="gear"></span><span class="hud-txt"><b>Opciones</b><small>Próximamente</small></span></button>
       </div>
     </section>
 
     <!-- Submenú Jugar -->
     <section id="view-play" class="view narrow center" hidden>
-      <h2 class="title">Jugar</h2>
+      <h2 class="hud-label">Jugar</h2>
       <div class="menu">
-        <button class="primary big" data-go="public">🌐 Jugar en Sala Pública</button>
-        <button class="secondary big" data-go="private">🔑 Jugar en Sala Privada</button>
-        <button id="btn-play-bots" class="secondary big">🤖 Jugar con Bots</button>
-        <button class="ghost big" data-go="menu">Volver</button>
+        <button class="hud-btn hud-main" data-go="public"><span class="hud-ico" data-icon="globe"></span><span class="hud-txt"><b>Jugar en Sala Pública</b><small>10 salas abiertas en vivo</small></span></button>
+        <button class="hud-btn" data-go="private"><span class="hud-ico" data-icon="key"></span><span class="hud-txt"><b>Jugar en Sala Privada</b><small>Crea una sala o únete con un código</small></span></button>
+        <button class="hud-btn" id="btn-play-bots"><span class="hud-ico" data-icon="bot"></span><span class="hud-txt"><b>Jugar con Bots</b><small>Tú contra 1 a 3 Bots</small></span></button>
+        <button class="hud-btn hud-back" data-go="menu"><span class="hud-ico" data-icon="back"></span><span class="hud-txt"><b>Volver</b><small>Menú principal</small></span></button>
       </div>
     </section>
 
@@ -163,85 +166,35 @@
     </section>
     <section id="view-options" class="view narrow center" hidden>
       <h2 class="title">Opciones</h2>
-      <div class="panel"><div class="logo">⚙️</div><p class="muted">Opciones de configuración (Próximamente)</p></div>
+      <div class="panel"><div class="logo opt-ico" data-icon="gear"></div><p class="muted">Opciones de configuración (Próximamente)</p></div>
       <button class="ghost back" data-go="menu">Volver</button>
     </section>
   </div>
 
-  <!-- ── JUEGO: tablero (izq.) + dashboard (der.) ────────────────── -->
+  <!-- ── JUEGO: nave y tablero centrados + HUD flotante ──────────── -->
   <main id="game" hidden>
     <section id="board-col">
-      <div id="board-wrap"><canvas id="board-canvas" aria-label="Tablero de Parqués"></canvas></div>
+      <div id="ship-float"><div id="ship-shake"><div id="ship" aria-hidden="true"></div>
+        <div id="board-wrap"><canvas id="board-skin" aria-hidden="true"></canvas><div id="deck"></div><canvas id="board-canvas" aria-label="Tablero de Parqués"></canvas></div>
+        <div id="ship-fx" aria-hidden="true"></div></div></div>
     </section>
 
-    <aside id="panel">
-      <header class="panel-header">
-        <h2>PARQUÉS <span class="accent">UTP</span></h2>
-        <button id="btn-stats" class="ghost">📊 Estadísticas</button>
-      </header>
-
-      <div class="card" id="card-turn">
-        <div class="card-label">Turno actual</div>
-        <div id="turn-name">Preparando…</div>
-        <div id="turn-lock" class="lock closed"></div>
-        <div id="turn-timer" class="turn-timer">&nbsp;</div>
-      </div>
-
-      <div class="card" id="card-dice">
-        <div class="card-label">Dados <span id="dice-owner" class="owner"></span></div>
-        <div class="dice-row"><div class="die" id="die1"></div><div class="die" id="die2"></div></div>
-        <div class="dice-status small"><span id="dice-remaining"></span><span id="jail-attempts"></span></div>
-        <div id="crown-banner" class="crown" hidden>👑 ¡Tres pares seguidos! Haz clic en una ficha resaltada para coronarla.</div>
-        <button id="btn-roll" class="primary off" aria-disabled="true">🎲 Lanzar dados <kbd>Espacio</kbd></button>
-      </div>
-
-      <div class="card ia" id="card-ia" hidden>
-        <div class="card-label">Recomendación <span id="rec-label" class="rec-label"></span></div>
-        <p id="rec-text"></p>
-        <div class="ia-row"><span id="rec-risk" class="chip"></span><span id="rec-source" class="small muted"></span>
-          <button id="btn-ia" class="accent-btn">Aplicar jugada</button></div>
-      </div>
-
-      <div class="card" id="card-chat">
-        <div class="card-label">Chat de la partida</div>
-        <ul id="chat-log" aria-live="polite"></ul>
-        <form id="chat-form" class="chat-form" autocomplete="off">
-          <input id="chat-input" maxlength="200" placeholder="Escríbele a los jugadores o a un Bot…" aria-label="Mensaje de chat">
-          <button class="accent-btn" type="submit">Enviar</button>
-        </form>
-      </div>
-
-      <div class="card" id="card-clock">
-        <div class="card-label">Reloj sincronizado (Berkeley)</div>
-        <div class="clock-row"><span id="clock-time">--:--:--</span><span id="clock-offset" class="small"></span></div>
-        <div class="small muted">Fuente maestra: <b id="clock-source">—</b></div>
-      </div>
-
-      <div class="card grow">
-        <div class="card-label">Jugadores</div>
-        <ul id="game-players" class="plist"></ul>
-        <div class="card-label mt">Eventos</div>
-        <ul id="event-log"></ul>
-      </div>
-    </aside>
+    <!-- HUD flotante: lo inserta hud_markup.js (mismos ids que usa la lógica) -->
   </main>
 
   <!-- Modales (estadísticas, fin de partida, aviso): los inserta content.js -->
   <div id="modals"></div>
   <div id="toast"></div>
+  <div id="alarm" hidden aria-hidden="true"></div>
+  <div id="cine" hidden><div id="cine-ship"></div><div class="cine-title" aria-live="polite"><span class="cine-kicker">Escape exitoso</span><b id="cine-winner"></b><span id="cine-sub"></span><small class="cine-skip">Haz clic para continuar</small></div></div>
 
-  <script src="/static/board_geometry.js"></script>
-  <script src="/static/render.js"></script>
-  <script src="/static/ui.js"></script>
-  <script src="/static/stats.js"></script>
-  <script src="/static/app.js"></script>
-  <script src="/static/nav.js"></script>
-  <script src="/static/content.js"></script>
-  <script src="/static/account.js"></script>
-  <script src="/static/rooms.js"></script>
-  <script src="/static/recommend.js"></script>
-  <script src="/static/chat.js"></script>
-  <script src="/static/lobby_bots.js"></script>
-  <script src="/static/vote.js"></script>
+  <script src="/static/hud_markup.js"></script><script src="/static/howto.js"></script><script src="/static/board_geometry.js"></script><script src="/static/cosmic_state.js"></script>
+  <script src="/static/render.js"></script><script src="/static/token_anim.js"></script>
+  <script src="/static/ui.js"></script><script src="/static/stats.js"></script><script src="/static/app.js"></script>
+  <script src="/static/nav.js"></script><script src="/static/content.js"></script><script src="/static/account.js"></script>
+  <script src="/static/rooms.js"></script><script src="/static/recommend.js"></script><script src="/static/chat.js"></script>
+  <script src="/static/lobby_bots.js"></script><script src="/static/vote.js"></script>
+  <script src="/static/board_skin.js"></script><script src="/static/cosmos_art.js"></script><script src="/static/cosmos.js"></script><script src="/static/menu_icons.js"></script><script src="/static/menu_fx.js"></script><script src="/static/menu_dice.js"></script><script src="/static/menu_transitions.js"></script><script src="/static/dice3d.js"></script><script src="/static/hud.js"></script>
+  <script src="/static/ship_art.js"></script><script src="/static/deck_art.js"></script><script src="/static/ship_fx.js"></script><script src="/static/ship.js"></script><script src="/static/escape.js"></script><!-- Parqués Cósmico -->
 </body>
 </html>

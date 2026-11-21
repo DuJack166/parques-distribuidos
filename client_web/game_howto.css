@@ -1,0 +1,45 @@
+/* Archivo generado con asistencia de IA (Claude) – Trazabilidad académica. */
+/* client_web/game_howto.css – Parqués Cósmico: pestañas de Configuración («Ajustes» y
+   «Cómo jugar»), la guía de reglas en tarjetas holográficas (howto.js) y la acción
+   «Salir de la partida» dentro del modal.  Solo visual. */
+
+#settings-modal .modal-card { width: 560px; transition: width .3s cubic-bezier(.16, 1, .3, 1); }
+#settings-modal.wide .modal-card { width: 780px; }
+.set-tabs { display: flex; gap: 4px; padding: 4px; margin-bottom: 4px; border-radius: 12px; background: rgba(4, 8, 22, .55);
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .14); }
+.set-tab { flex: 1; display: inline-flex; align-items: center; justify-content: center; gap: 8px; padding: 9px 12px; border-radius: 9px;
+  font: 600 13px var(--hud); letter-spacing: 1px; color: #94a3b8; background: none; transition: color .2s, background-color .2s; }
+.set-tab [data-icon] { font-size: 16px; }
+.set-tab:hover { color: #e2e8f0; }
+.set-tab.on { color: #fff; background: rgba(34, 211, 238, .14); box-shadow: inset 0 0 0 1px rgba(103, 232, 249, .45); }
+.set-tab.on [data-icon] { color: var(--cyan); }
+.set-tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+.set-panel:not([hidden]) { animation: fade-up .25s cubic-bezier(.16, 1, .3, 1); }
+@keyframes fade-up { from { opacity: 0; transform: translateY(6px); } }
+
+/* Salir de la partida (aviso sutil ámbar/rojo) */
+.set-exit { box-shadow: inset 0 0 0 1px rgba(251, 146, 60, .25); background: linear-gradient(135deg, rgba(251, 146, 60, .07), rgba(244, 63, 94, .05)); }
+.set-exit h4 { color: #fdba74; }
+.set-exit p { margin-bottom: 12px; }
+
+/* Cómo jugar */
+.howto { max-height: 68vh; overflow-y: auto; margin-top: 14px; padding-right: 4px; scrollbar-width: thin;
+  scrollbar-color: rgba(103, 232, 249, .35) transparent; }
+.howto-intro { margin-bottom: 12px; font-size: 13px; color: #94a3b8; }
+.howto-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.howto-card { padding: 14px 16px; border-radius: 12px;
+  background: repeating-linear-gradient(0deg, rgba(255, 255, 255, .018) 0 1px, transparent 1px 3px), rgba(4, 8, 22, .55);
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .16); }
+.howto-card header { display: flex; align-items: center; justify-content: flex-start; gap: 10px; margin-bottom: 8px; }   /* no hereda el space-between de .modal-card header */
+.howto-ico { flex: none; width: 34px; height: 34px; font-size: 19px; color: var(--cyan); border-radius: 9px;
+  background: rgba(103, 232, 249, .1); box-shadow: inset 0 0 0 1px rgba(103, 232, 249, .35); }
+.howto-card:nth-child(4n+2) .howto-ico { color: var(--violet); background: rgba(167, 139, 250, .1); box-shadow: inset 0 0 0 1px rgba(167, 139, 250, .35); }
+.howto-card:nth-child(4n+3) .howto-ico { color: var(--amber); background: rgba(251, 191, 36, .1); box-shadow: inset 0 0 0 1px rgba(251, 191, 36, .35); }
+.howto-card:nth-child(4n) .howto-ico { color: #4ade80; background: rgba(74, 222, 128, .1); box-shadow: inset 0 0 0 1px rgba(74, 222, 128, .35); }
+.howto-n { font: 600 10px ui-monospace, Menlo, monospace; letter-spacing: 2px; color: rgba(165, 243, 252, .55); }
+.howto-card h4 { font: 700 14px var(--hud); letter-spacing: .6px; text-transform: uppercase; color: #fff; }
+.howto-card p, .howto-card li { font-size: 13px; line-height: 1.55; color: #c8d3e8; }
+.howto-card ul { padding-left: 17px; } .howto-card li { margin-bottom: 4px; } .howto-card li::marker { color: var(--cyan); }
+.howto-card b { color: #fff; }
+@media (max-width: 700px) { .howto-grid { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .set-panel:not([hidden]) { animation: none; } #settings-modal .modal-card { transition: none; } }

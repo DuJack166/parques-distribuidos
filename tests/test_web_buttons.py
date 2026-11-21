@@ -26,7 +26,7 @@ def _read(name: str) -> str:
 
 @pytest.mark.parametrize("button", BUTTONS)
 def test_action_buttons_never_use_the_disabled_attribute(button):
-    tag = re.search(rf'<button[^>]*id="{button}"[^>]*>', _read("index.html"))
+    tag = re.search(rf'<button[^>]*id="{button}"[^>]*>', _read("index.html") + _read("hud_markup.js"))
     assert tag and not re.search(r"\sdisabled\b", tag.group(0))
     for js in WEB.glob("*.js"):
         assert not re.search(rf'\$\("{button}"\)\.disabled\s*=', js.read_text("utf-8")), js.name
@@ -58,7 +58,8 @@ def test_each_action_checks_its_own_condition():
 
 
 def test_roll_button_does_not_move_under_the_cursor():
-    html, css, ui = _read("index.html"), _read("style.css"), _read("ui.js")
+    html = _read("index.html") + _read("hud_markup.js")    # el HUD de la partida lo inserta hud_markup.js
+    css, ui = _read("style.css"), _read("ui.js")
     for elem in ("turn-timer", "jail-attempts", "dice-remaining"):
         tag = re.search(rf'<[a-z]+[^>]*id="{elem}"[^>]*>', html)
         assert tag and "hidden" not in tag.group(0)          # siempre ocupan su alto
@@ -110,6 +111,9 @@ def test_about_and_instructions_cover_the_project_rules():
                                   "app.js", "account.js", "rooms.js", "nav.js",
                                   "content.js", "ui.js", "render.js",
                                   "board_geometry.js", "lobby_bots.js",
-                                  "vote.js", "chat.js"])
+                                  "vote.js", "chat.js", "cosmic.css", "cosmic_fx.css",
+                                  "cosmic_state.js", "token_anim.js", "board_skin.js",
+                                  "cosmos_art.js", "cosmos.js", "ship_art.js",
+                                  "deck_art.js", "ship_fx.js", "ship.js", "escape.js"])
 def test_web_files_stay_under_250_lines(name):
     assert len(_read(name).splitlines()) < 250

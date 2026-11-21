@@ -1,0 +1,58 @@
+/* Archivo generado con asistencia de IA (Claude) – Trazabilidad académica. */
+/* client_web/menu_forms.css – Parqués Cósmico: formularios de Registro e Inicio de Sesión
+   centrados, como paneles holográficos translúcidos (se ve el agujero negro detrás) con un
+   borde de energía, y sus entradas (menu_transitions.js).  Solo visual. */
+
+@property --ang { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+
+#view-register, #view-login { display: grid; align-content: center; padding: 20px 0;
+  min-height: calc(100% + 40px); margin-bottom: -40px; }   /* compensa el padding inferior de #shell: centro real */
+#view-register .panel, #view-login .panel { position: relative; isolation: isolate; border: 0; border-radius: 16px;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .018) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(16, 24, 56, .56), rgba(6, 10, 28, .5));
+  backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+  box-shadow: 0 30px 80px rgba(0, 0, 0, .45), inset 0 0 40px rgba(103, 232, 249, .05); }
+/* Borde de energía: un anillo cónico que gira (solo la variable --ang). */
+#view-register .panel::before, #view-login .panel::before { content: ""; position: absolute; inset: 0; z-index: -1;
+  padding: 1.5px; border-radius: inherit; pointer-events: none;
+  background: conic-gradient(from var(--ang), rgba(103, 232, 249, .16), #67e8f9 9%, rgba(167, 139, 250, .2) 22%,
+    rgba(103, 232, 249, .16) 50%, #a78bfa 59%, rgba(103, 232, 249, .16) 72%);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0);
+  animation: energy-ring 6s linear infinite; }
+@keyframes energy-ring { to { --ang: 360deg; } }
+
+.form h2 { font: 700 22px var(--display); letter-spacing: 2px; }
+.form label { font-family: var(--hud); color: #93c5fd; }
+.form input { background: rgba(4, 8, 22, .62); border: 1px solid rgba(125, 211, 252, .28); border-radius: 8px;
+  transition: border-color .2s, box-shadow .2s; }
+.form input:focus { border-color: var(--cyan); box-shadow: 0 0 0 3px rgba(103, 232, 249, .16), 0 0 18px rgba(103, 232, 249, .18); }
+.form .primary { margin-top: 6px; padding: 14px; border-radius: 0; font: 700 15px var(--hud); letter-spacing: 3px; text-transform: uppercase;
+  clip-path: polygon(14px 0, 100% 0, 100% calc(100% - 14px), calc(100% - 14px) 100%, 0 100%, 0 14px);
+  background: linear-gradient(120deg, rgba(124, 58, 237, .9), rgba(37, 99, 235, .8)); }
+.form .ghost { border-color: rgba(125, 211, 252, .25); }
+
+/* ── Entradas ─────────────────────────────────────────────────── */
+/* Registro: el holograma se despliega desde una línea (scaleY) con un destello. */
+.panel.enter-nova { animation: nova-in .38s cubic-bezier(.16, 1, .3, 1) .12s both; }
+.panel.enter-nova::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(ellipse at 50% 50%, rgba(196, 181, 253, .55), rgba(103, 232, 249, .2) 45%, transparent 75%);
+  animation: nova-flash .5s ease-out .12s both; }
+@keyframes nova-in { from { opacity: 0; transform: scale(.94, .06); } 55% { opacity: 1; } to { opacity: 1; transform: none; } }
+@keyframes nova-flash { from { opacity: 1; } to { opacity: 0; } }
+
+/* Inicio de sesión: un láser cian revela el panel de arriba abajo. */
+.panel.enter-scan { animation: scan-in .45s cubic-bezier(.2, .7, .2, 1) both; }
+.panel.enter-scan::after { content: ""; position: absolute; inset: 0; pointer-events: none;
+  background: linear-gradient(to top, #a5f3fc 0 2px, rgba(103, 232, 249, .22) 2px, transparent 46px);
+  filter: drop-shadow(0 0 6px #67e8f9); animation: laser .45s cubic-bezier(.2, .7, .2, 1) both; }
+@keyframes scan-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+@keyframes laser { from { transform: translateY(-100%); opacity: 1; } 85% { opacity: 1; } to { transform: none; opacity: 0; } }
+
+.panel.enter-fade { animation: fade-in .15s ease-out both; }
+@keyframes fade-in { from { opacity: 0; } }
+
+@media (prefers-reduced-motion: reduce) {
+  #view-register .panel::before, #view-login .panel::before { animation: none; }
+}

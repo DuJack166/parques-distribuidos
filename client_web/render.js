@@ -1,11 +1,9 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-// client_web/render.js – Dibujo del tablero en canvas + arrastre de fichas.
-// El cliente solo pinta y envía intenciones; el servidor valida todo.
+// client_web/render.js – Fichas en canvas (transparente, sobre el tablero cósmico de
+// board_skin.js) + arrastre.  El cliente solo pinta y envía intenciones; el servidor valida todo.
 "use strict";
 
-const boardImg = new Image();
-boardImg.src = "/static/board_bg.png";
-let canvasEl = null, ctx2d = null, drag = null, hoverTok = null;
+let canvasEl = null, ctx2d = null, gameEl = null, drag = null, hoverTok = null;
 
 /** Posición en píxeles (espacio de la imagen) de cada ficha, con apilado.
  *  En las cuñas de las curvas usa curveSlots (board_geometry.js). */
@@ -67,22 +65,9 @@ function forwardSign(pos, o) {
   return Math.sign([627, 588][ax] - cur[ax]) || 1;
 }
 
-/** Redibuja los 4 abanicos con 6 cuñas (SPEC: 6 casillas entre Salida y Seguro). */
-function drawCurves(c) {
-  c.save();
-  for (const cv of CURVES) {
-    c.beginPath();
-    cv.fill.forEach(([x, y], i) => (i ? c.lineTo(x, y) : c.moveTo(x, y)));
-    c.closePath(); c.fillStyle = "#fcfcfc"; c.fill();
-    c.beginPath();
-    for (const [p, q] of cv.dividers) { c.moveTo(p[0], p[1]); c.lineTo(q[0], q[1]); }
-    c.lineWidth = 3.5; c.strokeStyle = "#050505"; c.stroke();
-  }
-  c.restore();
-}
-
 function drawToken(c, x, y, r, col, label, opts = {}) {
   c.save();
+  if (opts.alpha !== undefined) c.globalAlpha = opts.alpha;
   c.shadowColor = "rgba(0,0,0,.4)"; c.shadowBlur = 5; c.shadowOffsetY = 2;
   const g = c.createRadialGradient(x - r / 3, y - r / 3, r / 6, x, y, r);
   g.addColorStop(0, "#fff"); g.addColorStop(0.25, COLORS[col]); g.addColorStop(1, shade(COLORS[col]));
@@ -128,11 +113,12 @@ function drawRecommended(c, toks) {
 }
 
 function drawBoard() {
-  const c = ctx2d;
+  requestAnimationFrame(drawBoard);
+  if (gameEl.hidden) return;                     // fuera de la partida no se dibuja nada
+  const c = ctx2d, now = performance.now(), t = now / 400;
   c.clearRect(0, 0, BOARD_W, BOARD_H);
-  if (boardImg.complete) { c.drawImage(boardImg, 0, 0, BOARD_W, BOARD_H); drawCurves(c); }
-  const toks = layoutTokens(S.positions);
-  const t = performance.now() / 400;
+  let toks = layoutTokens(S.positions);
+  if (typeof TokenAnim !== "undefined") toks = TokenAnim.frame(toks, now);   // token_anim.js
 
   // Destinos válidos de la ficha arrastrada / señalada
   const focus = drag ? drag.idx : hoverTok;
@@ -155,11 +141,11 @@ function drawBoard() {
     } else if (tk.col === S.myColor && myDests(tk.idx).length) {
       ring = `rgba(255,255,255,${0.55 + 0.45 * Math.sin(t * 2)})`;
     }
-    drawToken(c, tk.x, tk.y, tk.r, tk.col, tk.idx + 1, {ring, dash});
+    if (tk.a !== undefined && tk.a <= 0) continue;
+    drawToken(c, tk.x, tk.y, tk.r, tk.col, tk.idx + 1, {ring, dash, alpha: tk.a});
   }
   if (drag && drag.mx !== undefined)
     drawToken(c, drag.mx, drag.my, 26, S.myColor, drag.idx + 1, {ring: "#16a34a"});
-  requestAnimationFrame(drawBoard);
 }
 
 // ── Interacción (Pointer Events: ratón y táctil) ────────────────────
@@ -182,6 +168,7 @@ function initBoardInput() {
   canvasEl = document.getElementById("board-canvas");
   canvasEl.width = BOARD_W; canvasEl.height = BOARD_H;
   ctx2d = canvasEl.getContext("2d");
+  gameEl = document.getElementById("game");
 
   canvasEl.addEventListener("pointerdown", e => {
     const [mx, my] = toBoard(e);
@@ -215,6 +202,8 @@ function initBoardInput() {
     }
     if (best) App.move(drag.idx, drag.origin, best.dest, best.dv);
     else if (Math.hypot(mx - drag.mx0, my - drag.my0) > 20) UI.toast("Suelta la ficha sobre una casilla resaltada");
+    // La ficha espera donde se soltó la respuesta del servidor (o vuelve deslizándose)
+    if (typeof TokenAnim !== "undefined") TokenAnim.dropAt(S.myColor, drag.idx, mx, my, !!best);
     drag = null; canvasEl.classList.remove("dragging");
   };
   canvasEl.addEventListener("pointerup", finish);

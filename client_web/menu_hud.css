@@ -1,0 +1,146 @@
+/* Archivo generado con asistencia de IA (Claude) – Trazabilidad académica. */
+/* client_web/menu_hud.css – Parqués Cósmico: capa animada de fondo, barra de mando del
+   piloto y botones HUD (menú principal, submenú «Jugar» y controles tácticos de la portada).
+   Solo visual: ninguna regla cambia ids, rutas ni la lógica de las pantallas. */
+
+:root { --hud: Chakra Petch, Inter, system-ui, sans-serif;
+  --cyan: #67e8f9; --violet: #a78bfa; --amber: #fbbf24; --rose: #fb7185;
+  --edge: rgba(125, 211, 252, .38); --glass: rgba(8, 13, 32, .58);
+  --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121,
+    1.149 24.3%, 1.159, 1.163, 1.161, 1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991,
+    .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1.004 83.8%, 1); }
+
+/* Capa canvas (menu_fx.js): entre el cielo y las pantallas, nunca recibe clics. */
+#menu-fx { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 5; pointer-events: none;
+  opacity: 0; transition: opacity .6s ease; }
+#menu-fx:not([data-mode="off"]) { opacity: 1; }
+
+/* Iconos SVG: trazo fino con brillo propio. */
+.ico { width: 1em; height: 1em; display: block; overflow: visible; filter: drop-shadow(0 0 3px currentColor); }
+[data-icon] { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
+
+/* ── Barra de mando (sesión iniciada) ─────────────────────────── */
+#topbar { gap: 10px; padding: 10px 20px; background: linear-gradient(180deg, rgba(5, 9, 24, .82), rgba(5, 9, 24, .45));
+  border-bottom: 1px solid transparent;
+  border-image: linear-gradient(90deg, transparent, var(--edge) 20%, rgba(167, 139, 250, .45) 80%, transparent) 1;
+  backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); }
+#topbar .brand { display: inline-flex; align-items: center; gap: 8px; font: 700 15px var(--display); letter-spacing: 2px; }
+#topbar .brand .accent { color: var(--cyan); }
+.brand-ship { width: 18px; height: 26px; } .brand-ship .hero-ship { width: 100%; height: 100%; }
+body[data-view="menu"] #topbar .brand, body[data-view="play"] #topbar .brand { visibility: hidden; }
+.pilot { display: inline-flex; align-items: center; gap: 10px; padding: 4px 14px 4px 4px; white-space: nowrap;
+  border-radius: 999px; background: linear-gradient(135deg, rgba(56, 189, 248, .14), rgba(139, 92, 246, .12));
+  box-shadow: inset 0 0 0 1px var(--edge), 0 0 18px rgba(56, 189, 248, .12); }
+.pilot-avatar { width: 32px; height: 32px; border-radius: 50%; font-size: 22px; color: var(--cyan);
+  background: radial-gradient(circle at 35% 30%, #1e3a8a, #070b1d 70%); box-shadow: inset 0 0 0 1px rgba(103, 232, 249, .5); }
+.pilot-id { display: flex; flex-direction: column; line-height: 1.1; }
+.pilot-id small { font: 600 9px var(--hud); letter-spacing: 2px; text-transform: uppercase; color: var(--muted); }
+.pilot-id b { font: 700 14px var(--hud); letter-spacing: .5px; max-width: 16ch; overflow: hidden; text-overflow: ellipsis; }
+.led { width: 8px; height: 8px; border-radius: 50%; background: #22c55e; box-shadow: 0 0 8px #22c55e; position: relative; }
+.led::after { content: ""; position: absolute; inset: -4px; border-radius: 50%; border: 2px solid #22c55e;
+  animation: led 2s ease-out infinite; }
+@keyframes led { from { transform: scale(.4); opacity: .9; } to { transform: scale(1.6); opacity: 0; } }
+
+.hud-chip { display: inline-flex; align-items: center; gap: 8px; padding: 8px 14px; font: 600 13px var(--hud);
+  letter-spacing: .6px; color: #dbe7ff; background: rgba(12, 20, 44, .6); border-radius: 0;
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  box-shadow: inset 0 0 0 1px var(--edge); transition: color .2s, background-color .2s, box-shadow .2s, transform .15s; }
+.hud-chip [data-icon] { font-size: 17px; }
+.chip-stats [data-icon] { color: var(--cyan); }
+.chip-stats:hover { color: #fff; background: rgba(34, 211, 238, .14); box-shadow: inset 0 0 0 1px var(--cyan), 0 0 16px rgba(34, 211, 238, .25); }
+.chip-logout { color: #b9c4dc; }
+.chip-logout:hover { color: #ffe1c2; background: linear-gradient(135deg, rgba(251, 146, 60, .22), rgba(244, 63, 94, .2));
+  box-shadow: inset 0 0 0 1px rgba(251, 146, 60, .8); }
+.hud-chip:active { transform: scale(.96); }
+
+/* ── Paneles HUD del menú (esquinas biseladas, vidrio oscuro, escaneo y resorte) ── */
+.hud-label { margin: 6px 0 14px; font: 600 12px var(--hud); letter-spacing: 4px; text-transform: uppercase;
+  color: rgba(165, 243, 252, .78); display: flex; align-items: center; gap: 12px; }
+.hud-label::before, .hud-label::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, transparent, var(--edge)); }
+.hud-label::after { transform: scaleX(-1); }
+.view .menu { gap: 12px; }
+.hud-btn { --cut: 14px; --tint: 103, 232, 249; position: relative; display: flex; align-items: center; gap: 16px;
+  width: 100%; padding: 14px 18px; text-align: left; color: #eaf1ff; border-radius: 0; overflow: hidden; isolation: isolate;
+  clip-path: polygon(var(--cut) 0, 100% 0, 100% calc(100% - var(--cut)), calc(100% - var(--cut)) 100%, 0 100%, 0 var(--cut));
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .7) 50%, transparent calc(50% + 1px)) top left / var(--cut) var(--cut) no-repeat,
+    linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .7) 50%, transparent calc(50% + 1px)) bottom right / var(--cut) var(--cut) no-repeat,
+    radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--tint), .16), transparent 70%),
+    linear-gradient(180deg, rgba(20, 30, 64, .7), var(--glass));
+  box-shadow: inset 0 0 0 1px rgba(var(--tint), .32), inset 0 1px 0 rgba(255, 255, 255, .06);
+  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  transition: transform .55s var(--spring), box-shadow .25s ease; }
+.hud-btn::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
+  background: linear-gradient(180deg, transparent 0, rgba(var(--tint), .0) 30%, rgba(var(--tint), .22) 50%, transparent 70%);
+  transform: translateY(-100%); opacity: 0; }
+.hud-btn:hover { box-shadow: inset 0 0 0 1px rgba(var(--tint), .75), inset 0 0 24px rgba(var(--tint), .12); }
+.hud-btn:hover::after { opacity: 1; animation: scan 1.3s cubic-bezier(.4, 0, .2, 1) infinite; }
+@keyframes scan { to { transform: translateY(100%); } }
+.hud-btn:active { transform: scale(.97); transition-duration: .08s; transition-timing-function: ease-out; }
+.hud-btn:focus-visible, .tac-btn:focus-visible, .hud-chip:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.hud-ico { flex: none; width: 46px; height: 46px; font-size: 26px; color: rgb(var(--tint));
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  background: rgba(var(--tint), .1); box-shadow: inset 0 0 0 1px rgba(var(--tint), .35); }
+.hud-txt { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.hud-txt b { font: 700 18px var(--hud); letter-spacing: 1px; text-transform: uppercase; }
+.hud-txt small { font-size: 12.5px; color: #9fb0d0; }
+.hud-btn.hud-main { --tint: 167, 139, 250; padding: 18px 20px; }
+.hud-btn.hud-main .hud-txt b { font-size: 21px; }
+.hud-btn.hud-main::before { content: ""; position: absolute; inset: 0; z-index: -2; pointer-events: none;
+  background: linear-gradient(100deg, rgba(124, 58, 237, .38), rgba(37, 99, 235, .22) 60%, transparent); }
+.hud-btn.hud-back { --tint: 148, 163, 184; padding: 10px 18px; }
+.hud-back .hud-ico { width: 36px; height: 36px; font-size: 20px; }
+.hud-back .hud-txt b { font-size: 14px; }
+
+/* Iconos animados al pasar el cursor (solo transform/opacity). */
+.ico .spin, .ico .spin-y, .ico .pulse, .ico .nudge, .ico .nudge-r, .ico .sweep { transform-box: fill-box; transform-origin: center; }
+.ico .sweep { transform-origin: bottom center; }
+.hud-btn:hover .ico .spin { animation: spin 5s linear infinite; }
+.hud-btn:hover .ico .spin-y { animation: spinY 2.4s ease-in-out infinite; }
+.hud-btn:hover .ico .pulse { animation: pulse .9s ease-in-out infinite; }
+.hud-btn:hover .ico .blink, .mod:hover .ico .blink { animation: blink 1s steps(2) infinite; }
+.hud-btn:hover .ico .nudge { animation: nudge .8s ease-in-out infinite; }
+.hud-chip:hover .ico .nudge-r { animation: nudgeR .8s ease-in-out infinite; }
+.mod:hover .ico .sweep { animation: spin 3s linear infinite; }
+.hud-chip:hover .ico .bar2, .mod:hover .ico .bar2 { animation: pulse .9s ease-in-out infinite; transform-box: fill-box; transform-origin: bottom; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes spinY { 50% { transform: scaleX(.15); } }
+@keyframes pulse { 50% { transform: scale(1.22); } }
+@keyframes blink { 50% { opacity: .2; } }
+@keyframes nudge { 50% { transform: translateX(-3px); } }
+@keyframes nudgeR { 50% { transform: translateX(3px); } }
+
+/* ── Controles tácticos de la portada ─────────────────────────── */
+.tac-btn { --tint: 103, 232, 249; position: relative; min-width: 210px; padding: 15px 30px; border-radius: 0;
+  font: 700 15px var(--hud); letter-spacing: 3px; text-transform: uppercase; color: #e6fbff;
+  clip-path: polygon(16px 0, 100% 0, 100% calc(100% - 16px), calc(100% - 16px) 100%, 0 100%, 0 16px);
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .85) 50%, transparent calc(50% + 1px)) top left / 16px 16px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .85) 50%, transparent calc(50% + 1px)) bottom right / 16px 16px no-repeat,
+    rgba(6, 14, 34, .62);
+  box-shadow: inset 0 0 0 1px rgba(var(--tint), .55), inset 0 0 22px rgba(var(--tint), .1);
+  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  transition: transform .55s var(--spring), box-shadow .25s, color .2s; }
+.tac-btn.tac-primary { --tint: 196, 181, 253; color: #fff;
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .9) 50%, transparent calc(50% + 1px)) top left / 16px 16px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .9) 50%, transparent calc(50% + 1px)) bottom right / 16px 16px no-repeat,
+    linear-gradient(120deg, rgba(124, 58, 237, .85), rgba(37, 99, 235, .75)); }
+.tac-btn:hover { box-shadow: inset 0 0 0 1px rgba(var(--tint), 1), inset 0 0 30px rgba(var(--tint), .25), 0 0 26px rgba(var(--tint), .25); }
+.tac-btn:active { transform: scale(.96); transition-duration: .08s; transition-timing-function: ease-out; }
+
+/* Ojo de la contraseña (SVG) */
+.eye { font-size: 20px; color: #9fb0d0; display: inline-flex; align-items: center; justify-content: center; }
+.eye:hover { color: var(--cyan); }
+
+@media (max-width: 600px) {
+  #topbar { gap: 8px; } #topbar .brand { display: none; }
+  #topbar { flex-wrap: nowrap; } .pilot { margin-right: auto; min-width: 0; }
+  .hud-chip { padding: 10px; } .hud-chip .chip-txt { display: none; } .hud-chip [data-icon] { font-size: 19px; }
+  .hud-btn { padding: 12px 14px; gap: 12px; } .hud-ico { width: 40px; height: 40px; font-size: 22px; }
+  .tac-btn { min-width: 0; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .hud-btn:hover::after, .led::after, .ico * { animation: none !important; }
+  .hud-btn, .tac-btn { transition: box-shadow .2s; }
+}

@@ -5,21 +5,22 @@
 
 const Content = {
   about: `
-    <h2>Acerca del Juego</h2>
-    <p>Este es un <b>Parqués colombiano en red</b> para 2 a 4 jugadores, construido como proyecto de
-      Sistemas Distribuidos: el tablero que ves solo pinta lo que decide un servidor central.</p>
+    <div class="about-head"><span class="about-kicker">Telemetría del sistema</span>
+      <h2>Acerca del Juego</h2>
+      <p>Este es un <b>Parqués colombiano en red</b> para 2 a 4 jugadores, construido como proyecto de
+        Sistemas Distribuidos: el tablero que ves solo pinta lo que decide un servidor central.</p></div>
     <div class="about-grid">
-      <div><h4>🔌 Sockets TCP y concurrencia</h4><p>Cada jugador (y cada Bot) es un cliente con su propio
+      <div class="mod" data-mod="01"><span class="mod-ico" data-icon="socket"></span><h4>Sockets TCP y concurrencia</h4><p>Cada jugador (y cada Bot) es un cliente con su propio
         socket TCP y su propio hilo en el servidor. Un semáforo garantiza que solo juega quien tiene el turno.</p></div>
-      <div><h4>🕒 Relojes sincronizados</h4><p>Al iniciar cada partida se ejecuta el Algoritmo de Berkeley:
+      <div class="mod" data-mod="02"><span class="mod-ico" data-icon="clock"></span><h4>Relojes sincronizados</h4><p>Al iniciar cada partida se ejecuta el Algoritmo de Berkeley:
         el servidor consulta el reloj de todos y les envía el ajuste para que marquen la misma hora.</p></div>
-      <div><h4>🧠 Recomendador con IA</h4><p>Un motor calcula con probabilidades exactas (los 36 tiros posibles)
+      <div class="mod" data-mod="03"><span class="mod-ico" data-icon="brain"></span><h4>Recomendador con IA</h4><p>Un motor calcula con probabilidades exactas (los 36 tiros posibles)
         la mejor jugada y te la explica en una frase; una IA generativa opcional solo redacta ese consejo.</p></div>
-      <div><h4>🤖 Bots</h4><p>Puedes jugar contra 1 a 3 Bots de dificultad Normal o Difícil. Usan el mismo
+      <div class="mod" data-mod="04"><span class="mod-ico" data-icon="bot"></span><h4>Bots</h4><p>Puedes jugar contra 1 a 3 Bots de dificultad Normal o Difícil. Usan el mismo
         protocolo y las mismas reglas que un humano, y conversan en el chat.</p></div>
-      <div><h4>🏠 Salas</h4><p>10 salas públicas, salas privadas con código para tus amigos y partidas
+      <div class="mod" data-mod="05"><span class="mod-ico" data-icon="rooms"></span><h4>Salas</h4><p>10 salas públicas, salas privadas con código para tus amigos y partidas
         individuales contra Bots, todas al mismo tiempo.</p></div>
-      <div><h4>📊 Estadísticas</h4><p>Tu cuenta guarda victorias e historial en una base de datos, con
+      <div class="mod" data-mod="06"><span class="mod-ico" data-icon="stats"></span><h4>Estadísticas</h4><p>Tu cuenta guarda victorias e historial en una base de datos, con
         ranking global y probabilidad de victoria en vivo.</p></div>
     </div>`,
 
@@ -60,13 +61,13 @@ const Content = {
 
   modals: `
   <div id="stats-modal" class="modal" hidden>
-    <div class="modal-card">
-      <header><h3>📊 Estadísticas</h3><button class="ghost" data-close="stats-modal">✕</button></header>
+    <div class="modal-card holo">
+      <header><h3><span data-icon="stats"></span>Estadísticas</h3><button class="ghost x" data-close="stats-modal" aria-label="Cerrar"><span data-icon="close"></span></button></header>
       <nav class="tabs">
-        <button class="tab" data-q="top_winners">🏆 Ranking global</button>
+        <button class="tab" data-q="top_winners">Ranking global</button>
         <button class="tab" data-q="match_history">Mi historial</button>
         <button class="tab" data-q="player_stats">Mis estadísticas</button>
-        <button class="tab" data-q="player_probability">🔎 Probabilidad</button>
+        <button class="tab" data-q="player_probability">Probabilidad</button>
         <button class="tab" data-q="live_probabilities">P(ganar) en vivo</button>
       </nav>
       <form id="prob-search" class="prob-search" hidden>
@@ -79,8 +80,8 @@ const Content = {
   </div>
 
   <div id="over-modal" class="modal" hidden>
-    <div class="modal-card center">
-      <div class="lobby-icon">🏆</div>
+    <div class="modal-card center holo">
+      <div class="lobby-icon" data-icon="crown"></div>
       <h3 id="over-title"></h3>
       <p id="over-text" class="muted"></p>
       <ul id="over-lines" class="over-lines"></ul>
@@ -89,8 +90,8 @@ const Content = {
   </div>
 
   <div id="notice-modal" class="modal" hidden>
-    <div class="modal-card center">
-      <div class="lobby-icon">🔒</div>
+    <div class="modal-card center holo">
+      <div class="lobby-icon" data-icon="lock"></div>
       <h3 id="notice-title">Partida en curso</h3>
       <p id="notice-text" class="muted"></p>
       <button class="primary" data-close="notice-modal">Entendido</button>

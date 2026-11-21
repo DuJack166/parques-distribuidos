@@ -15,6 +15,7 @@ const Nav = {
     document.querySelectorAll("#shell .view").forEach(v => { v.hidden = v.id !== `view-${view}`; });
     $("topbar").hidden = Nav.OPEN.includes(view);
     Nav.current = view;
+    if (typeof MenuFX !== "undefined" && MenuFX.cv) MenuFX.view(view);   // fondo animado de portada y menús
     $("shell").scrollTop = 0;
     if (Nav.enter[view]) Nav.enter[view]();
   },

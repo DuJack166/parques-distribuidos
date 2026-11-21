@@ -15,13 +15,14 @@ const Rec = {
     Rec.current = App.lastRec;
     card.hidden = !rec || !mine;
     if (!rec || !mine) return;
+    card.classList.remove("scan"); void card.offsetWidth; card.classList.add("scan");   // barrido al llegar
     $("rec-label").textContent = rec.label || "";
     $("rec-text").textContent = rec.reason || "";
     $("btn-ia").hidden = !can;
     const risk = $("rec-risk");
-    risk.textContent = can ? (rec.risk_level === "ninguno" ? "🛡 " : "⚠ ") + (rec.risk_text || "") : "";
+    risk.innerHTML = can ? Icons.svg(rec.risk_level === "ninguno" ? "shield" : "warn") + esc(rec.risk_text || "") : "";
     risk.className = "chip " + (Rec.RISK_CLASS[rec.risk_level] || "");
-    $("rec-source").textContent = can && (rec.ai || {}).pending ? "✨ …" : "";
+    $("rec-source").textContent = can && (rec.ai || {}).pending ? "IA redactando…" : "";
   },
 
   // Consejo redactado por la IA generativa para la recomendación vigente
@@ -30,7 +31,7 @@ const Rec = {
     if (!p.text) { $("rec-source").textContent = ""; return; }
     $("rec-text").textContent = p.text;
     const who = {gemini: "Gemini", openai: "OpenAI"}[p.source] || "IA";
-    $("rec-source").textContent = `✨ ${who}`;
+    $("rec-source").textContent = `Redactado por ${who}`;
     $("rec-source").title = "Redactado por IA; la jugada la eligió el motor del juego";
   },
 

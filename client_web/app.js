@@ -152,7 +152,7 @@ const App = {
       }
       UI.dice(S.lastDice || [0, 0], p.color, false);   // sin volver a girar los dados
       UI.log(`${p.username} movió la ficha ${p.token_index + 1}` + (p.auto ? " (al azar)" : "") +
-        (p.captured ? " y ¡capturó! 💥" : ""), p.color);
+        (p.captured ? " y ¡capturó!" : ""), p.color);
     },
     TURN_TIMEOUT(p) {   // límite de tiempo: el servidor lanza y mueve al azar por el jugador
       const lim = `${Math.floor(p.seconds / 60)}:${String(p.seconds % 60).padStart(2, "0")}`;
@@ -163,7 +163,7 @@ const App = {
     CROWN_OK(p) {
       S.positions = p.positions || S.positions;
       if (p.color === S.myColor) { S.pendingCrown = false; S.crownable = []; UI.crownBanner(false); }
-      UI.log(`${p.username} coronó la ficha ${p.token_index + 1} 👑`, p.color);
+      UI.log(`${p.username} coronó la ficha ${p.token_index + 1}`, p.color);
     },
     PLAYER_LEFT(p) {
       S.players = S.players.filter(x => x.username !== p.username);

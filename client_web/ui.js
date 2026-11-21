@@ -7,7 +7,6 @@ const esc = s => String(s ?? "").replace(/[&<>"']/g, ch => (
   {"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[ch]));
 const dot = c => `<span class="dot" style="background:${COLORS[c] || "#888"}"></span>`;
 const BOT_LEVEL = {normal: "Normal", hard: "Difícil"};
-const PIPS = {1: [4], 2: [0, 8], 3: [0, 4, 8], 4: [0, 2, 6, 8], 5: [0, 2, 4, 6, 8], 6: [0, 2, 3, 5, 6, 8]};
 
 const UI = {
   /** Botón apagado SIN el atributo `disabled`: en Safari y Firefox un botón
@@ -26,16 +25,19 @@ const UI = {
   turn() {
     const c = S.currentTurn, mine = S.isMyTurn();
     const who = S.players.find(p => p.color === c);
-    $("turn-name").innerHTML = c ? `${dot(c)} ${esc(who ? who.username : COLOR_ES[c])}` : "Preparando…";
+    $("turn-name").innerHTML = c ? `${dot(c)} <span>${esc(who ? who.username : COLOR_ES[c])}</span>` : "Preparando…";
     $("card-turn").style.setProperty("--turn", COLORS[c] || "#475569");
     const lock = $("turn-lock");
     lock.className = "lock " + (mine ? "open" : "closed");
+    lock.style.setProperty("--turn", COLORS[c] || "#67e8f9");
     const whoName = who ? who.username : (COLOR_ES[c] || "?");
-    lock.textContent = S.initialPhase
-      ? (mine ? `🎲 Tiro inicial (ronda ${S.initialRound}): ¡lanza para decidir quién empieza!`
-              : `🔒 Esperando a que ${whoName} lance el dado inicial (ronda ${S.initialRound})`)
-      : !S.playing ? "⏳ Sincronizando relojes (Berkeley)…"
-      : mine ? "🟢 Semáforo verde: ¡es tu turno!" : `🔒 Bloqueado por semáforo — turno de ${whoName}`;
+    // Aviso holográfico del turno (el semáforo del servidor sigue decidiendo quién juega).
+    const [title, sub] = S.initialPhase
+      ? (mine ? ["¡Es tu turno!", `Tiro inicial · ronda ${S.initialRound}: lanza para decidir quién empieza`]
+              : [`Turno de ${whoName}`, `Tiro inicial · ronda ${S.initialRound}`])
+      : !S.playing ? ["Preparando la partida", "Sincronizando relojes (Berkeley)…"]
+      : mine ? ["¡Es tu turno!", "Semáforo verde: lanza los dados"] : [`Turno de ${whoName}`, "Bloqueado por semáforo"];
+    lock.innerHTML = `${Icons.svg(mine ? "spark" : "lock")}<span><b>${esc(title)}</b><small>${esc(sub)}</small></span>`;
     UI.rollBtn();
     $("jail-attempts").textContent = mine && S.jailAttempts !== null && !S.remaining.length
       ? `Intentos para sacar pares: ${S.jailAttempts}/3` : "";
@@ -46,11 +48,7 @@ const UI = {
     UI.setOff($("btn-roll"), !S.canRoll());
   },
   dice(d, owner, animate = true) {
-    [$("die1"), $("die2")].forEach((el, k) => {
-      el.innerHTML = Array.from({length: 9}, (_, i) =>
-        `<i class="${(PIPS[d[k]] || []).includes(i) ? "on" : ""}"></i>`).join("");
-      if (animate) { el.classList.remove("roll"); void el.offsetWidth; el.classList.add("roll"); }
-    });
+    Dice3D.show(d, animate);   // cubos 3D: aterrizan en el valor real del servidor (dice3d.js)
     $("dice-owner").innerHTML = owner ? `${dot(owner)} ${COLOR_ES[owner]}` : "";
     $("dice-remaining").textContent = S.remaining.length && owner === S.myColor
       ? `Por mover: ${S.remaining.join(" y ")}` + (S.remaining.length === 2 ? ` (o ${S.remaining[0] + S.remaining[1]})` : "")
@@ -59,7 +57,7 @@ const UI = {
   turnTimer() {   // cuenta regresiva del turno (el servidor aplica el límite)
     const el = $("turn-timer"), left = Math.max(0, Math.ceil((S.turnDeadline - Date.now()) / 1000));
     const on = (S.playing || S.initialPhase) && S.turnDeadline;   // sin `hidden`: no mueve el panel
-    el.textContent = on ? `⏱ ${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "\u00a0";
+    el.textContent = on ? `${Math.floor(left / 60)}:${String(left % 60).padStart(2, "0")}` : "\u00a0";
     el.classList.toggle("urgent", !!on && left <= 15);
   },
   recommendation(rec) { Rec.render(rec); },   // tarjeta en recommend.js
@@ -77,10 +75,10 @@ const UI = {
       const p = S.players.find(x => x.color === c); if (!p) return "";
       const pos = S.positions[c] || [], goal = pos.filter(v => v === GOAL).length;
       const out = pos.filter(v => v !== JAIL && v !== GOAL).length;
-      return `<li class="${c === S.currentTurn ? "active" : ""}">${dot(c)}<b>${esc(p.username)}</b>
-        ${p.bot ? `<span class="botchip">🤖 ${BOT_LEVEL[p.bot] || ""}</span>` : ""}
+      return `<li class="${c === S.currentTurn ? "active" : ""}" style="--pc:${COLORS[c]}">${dot(c)}<b>${esc(p.username)}</b>
+        ${p.bot ? `<span class="botchip" title="Bot ${BOT_LEVEL[p.bot] || ""}">${Icons.svg("bot")}${BOT_LEVEL[p.bot] || ""}</span>` : ""}
         ${p.username === S.myUser ? '<span class="you">tú</span>' : ""}
-        <span class="chips">🏁${goal} · 🎯${out} · 🔒${pos.length - goal - out}</span></li>`;
+        <span class="chips" title="Meta · en juego · cárcel">${Icons.svg("flag")}${goal}${Icons.svg("target")}${out}${Icons.svg("lock")}${pos.length - goal - out}</span></li>`;
     }).join("");
   },
   log(text, color) {

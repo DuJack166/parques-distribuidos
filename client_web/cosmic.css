@@ -1,0 +1,112 @@
+/* Archivo generado con asistencia de IA (Claude) – Trazabilidad académica. */
+/* client_web/cosmic.css – Parqués Cósmico: fondo espacial, nave nodriza alrededor del
+   tablero y nave de escape.  Los efectos de daño y la victoria están en cosmic_fx.css.
+   Unidades: --bw = ancho del tablero en pantalla; --u = 1 px de board_bg.png. */
+
+:root { --display: Orbitron, Inter, system-ui, sans-serif;
+  --panel: rgba(11, 17, 33, .88); --card: rgba(21, 31, 56, .84); --line: rgba(64, 84, 128, .55); }
+html, body { background: #03050c; }
+
+/* ── Fondo espacial (cosmos.js) ─────────────────────────────────── */
+#cosmos { position: fixed; inset: 0; z-index: 0; overflow: hidden; pointer-events: none; contain: strict;
+  background:
+    radial-gradient(ellipse 70% 55% at 22% 18%, rgba(88, 64, 190, .22), transparent 62%),
+    radial-gradient(ellipse 60% 50% at 82% 78%, rgba(24, 96, 170, .2), transparent 66%),
+    linear-gradient(118deg, transparent 32%, rgba(140, 120, 255, .06) 46%, rgba(90, 160, 255, .05) 54%, transparent 68%),
+    linear-gradient(165deg, #060a1b 0%, #070b1d 45%, #03050d 100%); }
+#cosmos .stars { position: absolute; left: 0; width: 100%; z-index: 1; background-repeat: repeat; }
+#cosmos .stars-0 { opacity: .9; }
+#cosmos .dust { position: absolute; left: 0; width: 100%; z-index: 0; background-repeat: repeat; opacity: .9; }
+#cosmos .cosmo-near { opacity: .82; }   /* primer plano: desenfoque horneado (cosmos_art.js) */
+#cosmos .cosmo-obj { position: absolute; left: 0; top: 0; }
+#cosmos .cosmo-nebula { opacity: .85; }
+
+#shell { background: radial-gradient(ellipse at 50% 0%, rgba(46, 66, 140, .28), transparent 62%); }
+#topbar { background: rgba(6, 10, 22, .82); }
+#topbar .brand, .panel-header h2, .hero h1, .title { font-family: var(--display); letter-spacing: 2px; }
+.hero .logo svg { width: 92px; height: 92px; }
+
+/* ── Partida: la nave ocupa la columna izquierda ───────────────── */
+/* La nave completa (proa .0875·bw, tablero .9356·bw, motores .1193·bw = 1.1424·bw) cabe en
+   el alto; a los lados quedan las zonas flotantes del HUD (--side), sin tocar las casillas. */
+#game { position: fixed; inset: 0; z-index: 1; --side: clamp(240px, 19vw, 320px);
+  --bw: min(calc(100vh * .8753), calc(100vw - 2 * (var(--side) + 16px)));
+  --u: calc(var(--bw) / 1257); }
+#board-col { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+  overflow: hidden; background: none; padding: calc(var(--bw) * .0875) 0 calc(var(--bw) * .1193); }
+#panel { transition: opacity .5s ease; }
+#panel.dimmed { opacity: .22; }
+
+#ship-float, #ship-shake { position: relative; width: var(--bw); }
+#ship-float.floating { animation: ship-float 7s ease-in-out infinite; }
+#ship-float.floating.dmg3 { animation: ship-drift 4.6s ease-in-out infinite; }
+@keyframes ship-float { 0%, 100% { transform: translate3d(0, 0, 0); } 50% { transform: translate3d(0, -.6%, 0); } }
+@keyframes ship-drift {
+  0%, 100% { transform: translate3d(0, 0, 0); } 25% { transform: translate3d(.3%, -.5%, 0); }
+  50% { transform: translate3d(-.2%, -.9%, 0); } 75% { transform: translate3d(-.35%, -.3%, 0); } }
+
+/* Caja de la nave = SHIP (ship_art.js) relativa al tablero 1257×1176 */
+#ship, #ship-fx { position: absolute; left: -15.115%; top: -9.354%; width: 130.231%; height: 122.109%;
+  pointer-events: none; }
+#ship { z-index: 0; }
+#ship-fx { z-index: 2; }
+#ship .hull { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+#ship .chunk { position: absolute; }
+#ship .chunk > svg { display: block; width: 100%; height: 100%; overflow: visible; }
+
+#board-wrap { position: relative; z-index: 1; width: 100%; aspect-ratio: 1257 / 1176; }
+#board-skin, #deck, #board-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+#board-skin { z-index: 1; }
+#deck { z-index: 2; pointer-events: none; }
+#board-canvas { z-index: 3; }
+
+/* ── Motores: fuego azul (núcleo que titila + halo que respira) ─── */
+#ship .flame { position: absolute; width: calc(var(--u) * 58); height: calc(var(--u) * 100);
+  margin-left: calc(var(--u) * -29); transform-origin: 50% 0;
+  background: radial-gradient(ellipse 50% 60% at 50% 18%, rgba(110, 200, 255, .55), rgba(40, 110, 255, 0) 70%);
+  animation: halo 1.7s ease-in-out infinite alternate; transition: opacity .5s ease; }
+#ship .flame.pod { height: calc(var(--u) * 180); }
+#ship .flame b { position: absolute; left: 30%; top: 0; width: 40%; height: 92%; transform-origin: 50% 0;
+  border-radius: 45% 45% 50% 50% / 12% 12% 88% 88%;
+  background: linear-gradient(180deg, #fff 0%, #b9f2ff 14%, #4fb6ff 40%, rgba(40, 90, 255, .55) 70%, rgba(40, 90, 255, 0) 100%);
+  animation: flicker .42s steps(3, jump-none) infinite; }
+@keyframes flicker { 0% { transform: scale(1, 1); } 35% { transform: scale(1.06, .9); }
+  70% { transform: scale(.95, 1.05); } 100% { transform: scale(1, .96); } }
+@keyframes halo { from { opacity: .75; } to { opacity: 1; } }
+
+/* ── Luces de navegación ───────────────────────────────────────── */
+#ship .beacon { position: absolute; width: calc(var(--u) * 34); height: calc(var(--u) * 34);
+  margin: calc(var(--u) * -17) 0 0 calc(var(--u) * -17); border-radius: 50%; }
+.beacon.nav-red { background: radial-gradient(circle, #fff 0 12%, #ff3b4a 26%, rgba(255, 59, 74, 0) 66%);
+  animation: blink 1.8s steps(1) infinite; }
+.beacon.nav-green { background: radial-gradient(circle, #fff 0 12%, #2bff88 26%, rgba(43, 255, 136, 0) 66%);
+  animation: blink 1.8s steps(1) -.9s infinite; }
+.beacon.strobe { background: radial-gradient(circle, #fff 0 14%, rgba(190, 240, 255, .8) 28%, rgba(190, 240, 255, 0) 66%);
+  animation: strobe 2.6s ease-out infinite; }
+.beacon.alarm { display: none; }
+@keyframes blink { 0%, 55% { opacity: 1; } 56%, 100% { opacity: .12; } }
+@keyframes strobe { 0%, 8% { opacity: 1; } 22%, 100% { opacity: 0; } }
+
+/* ── Nave de escape (deck_art.js) ──────────────────────────────── */
+#deck .escape { position: absolute; left: 33.969%; top: 32.993%; width: 31.822%; height: 34.014%; overflow: visible; }
+.escape .esc-side { transform-box: view-box; transform-origin: 200px 200px; }
+.escape .esc-ladder { transform-box: view-box; transform-origin: 200px 44px;
+  transition: transform .52s cubic-bezier(.55, 0, .75, .4); }
+.escape .esc-door { transform-box: view-box; transform-origin: 200px 125px; transform: scaleY(0);
+  transition: transform .42s cubic-bezier(.25, .8, .35, 1) .32s; }
+.escape.closing .esc-ladder { transform: scaleY(0); }
+.escape.closing .esc-door { transform: scaleY(1); }
+.escape .esc-port { opacity: .45; transition: opacity .35s ease-out; }
+.escape.ignite .esc-port { opacity: 1; fill: #fff; }
+#deck .seams { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; transition: opacity .3s ease-out; }
+#deck.breaking .seams { opacity: 1; }
+
+/* ── Pantallas estrechas: tablero arriba (las alas se recortan) ── */
+@media (max-width: 900px) {
+  #game { --bw: min(calc(100vw - 24px), calc((100vh - 16px) * .8753)); }
+  #board-col { padding-left: 12px; padding-right: 12px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  #ship-float.floating, #ship .flame, #ship .flame b, #ship .beacon { animation: none; }
+  #panel, .escape .esc-ladder, .escape .esc-door { transition: none; }
+}

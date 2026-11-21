@@ -1,0 +1,106 @@
+/* Archivo generado con asistencia de IA (Claude) – Trazabilidad académica. */
+/* client_web/menu_hero.css – Parqués Cósmico: título protagonista (relieve metálico, neón y
+   barrido de luz), nave SVG con propulsores y módulos holográficos de «Acerca del Juego».
+   Solo visual. Las animaciones mueven transform/opacity, salvo el barrido del título (corto). */
+
+/* ── Título y nave ─────────────────────────────────────────────── */
+.hero-title { position: relative; text-align: center; }
+.ship-wrap { display: block; width: 92px; height: 130px; margin: 0 auto; animation: bob 4.5s ease-in-out infinite; }
+.ship-wrap.small { width: 56px; height: 80px; margin-bottom: 10px; }
+.hero-ship { width: 100%; height: 100%; display: block; overflow: visible;
+  filter: drop-shadow(0 0 10px rgba(125, 211, 252, .45)) drop-shadow(0 14px 18px rgba(0, 0, 0, .6)); }
+.hero-ship .flame { transform-box: fill-box; transform-origin: top center; animation: flick .13s ease-in-out infinite alternate; }
+.hero-ship .f2 { animation-delay: -.06s; animation-duration: .11s; }
+.hero-ship .core { opacity: .9; }
+.hero-ship .nav-l { animation: blink 1.4s steps(2) infinite; }
+.hero-ship .nav-r { animation: blink 1.4s steps(2) -.7s infinite; }
+@keyframes flick { from { transform: scale(.82, .78); opacity: .8; } to { transform: scale(1.06, 1.12); opacity: 1; } }
+@keyframes bob { 50% { transform: translateY(-8px); } }
+
+.cosmic-title { position: relative; display: inline-block; margin: 0; font: 800 clamp(34px, 7.4vw, 88px)/1.02 var(--display);
+  letter-spacing: .05em; color: transparent; }
+.cosmic-title .t-metal, .cosmic-title .t-neon, .cosmic-title::after { -webkit-background-clip: text; background-clip: text; color: transparent; }
+.t-metal { background-image: linear-gradient(180deg, #fff 0%, #e2e8ff 36%, #8792c2 50%, #f4f6ff 57%, #b8c2e6 78%, #6c78a6 100%);
+  filter: drop-shadow(0 2px 0 #1b2246) drop-shadow(0 0 18px rgba(147, 197, 253, .3)); }
+.t-neon { background-image: linear-gradient(90deg, #67e8f9 0%, #a78bfa 55%, #f0abfc 100%);
+  filter: drop-shadow(0 2px 0 #1e1147) drop-shadow(0 0 12px rgba(167, 139, 250, .7)) drop-shadow(0 0 32px rgba(56, 189, 248, .35)); }
+/* Barrido de luz periódico: una banda blanca recorre las letras y luego descansa. */
+.cosmic-title::after { content: attr(data-text); position: absolute; inset: 0; pointer-events: none;
+  background-image: linear-gradient(105deg, transparent 42%, rgba(255, 255, 255, .95) 50%, transparent 58%);
+  background-size: 250% 100%; background-repeat: no-repeat; background-position: 100% 0;
+  animation: sweep 7s cubic-bezier(.45, 0, .2, 1) 1.2s infinite; }
+@keyframes sweep { 0% { background-position: 100% 0; } 20%, 100% { background-position: 0% 0; } }
+/* Línea de energía bajo el título */
+.cosmic-title::before { content: ""; position: absolute; left: 14%; right: 14%; bottom: -14px; height: 2px;
+  background: linear-gradient(90deg, transparent, #67e8f9 25%, #a78bfa 75%, transparent);
+  box-shadow: 0 0 14px rgba(103, 232, 249, .8); animation: energy 3.2s ease-in-out infinite; }
+@keyframes energy { 50% { transform: scaleX(.55); opacity: .55; } }
+
+/* Portada: el agujero negro ocupa su hueco sobre el título (menu_fx.js lo centra en .hole-anchor). */
+#view-landing .hero { padding: 64px 0 40px; }
+#view-landing .hole-anchor { height: 250px; }
+#view-landing .cosmic-title { margin-top: 64px; }
+.hero-sub { margin-top: 30px; font: 600 12px var(--hud); letter-spacing: 3px; text-transform: uppercase; color: #b4c2df;
+  text-shadow: 0 1px 8px #000; }
+.hero-sub i { display: inline-block; width: 5px; height: 5px; margin: 0 10px; border-radius: 50%; vertical-align: 2px;
+  background: var(--cyan); box-shadow: 0 0 8px var(--cyan); }
+.hero-actions { gap: 16px; margin-top: 30px; }
+
+/* Menú principal y «Jugar»: el título va grande en el centro superior. */
+#menu-hero { display: none; padding: 44px 0 6px; }
+body[data-view="menu"] #menu-hero, body[data-view="play"] #menu-hero { display: block; }
+#menu-hero .cosmic-title { font-size: clamp(30px, 6.4vw, 76px); }
+#view-menu, #view-play { padding-top: 34px; }
+
+/* ── «Acerca del Juego»: consola con módulos holográficos ──────── */
+#about.panel { position: relative; padding: 28px; border: 0; border-radius: 0;
+  clip-path: polygon(24px 0, 100% 0, 100% calc(100% - 24px), calc(100% - 24px) 100%, 0 100%, 0 24px);
+  background:
+    linear-gradient(135deg, transparent calc(50% - 1px), rgba(103, 232, 249, .55) 50%, transparent calc(50% + 1px)) top left / 24px 24px no-repeat,
+    linear-gradient(135deg, transparent calc(50% - 1px), rgba(103, 232, 249, .55) 50%, transparent calc(50% + 1px)) bottom right / 24px 24px no-repeat,
+    linear-gradient(180deg, rgba(10, 16, 38, .72), rgba(4, 7, 20, .78));
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .22); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+.about-head { margin-bottom: 20px; }
+.about-kicker { font: 600 11px ui-monospace, Menlo, monospace; letter-spacing: 3px; text-transform: uppercase; color: var(--cyan); }
+.about-kicker::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; vertical-align: 1px;
+  background: var(--cyan); box-shadow: 0 0 8px var(--cyan); animation: blink 1.6s steps(2) infinite; }
+#about .about-head h2 { margin: 6px 0 8px; font: 700 24px var(--display); letter-spacing: 1.5px; }
+#about .about-head p { color: #c4d0e6; max-width: 70ch; }
+.about-grid { gap: 14px; }
+.about-grid > .mod { --tint: 103, 232, 249; position: relative; padding: 18px 18px 16px; border: 0; border-radius: 6px; overflow: hidden;
+  background:
+    radial-gradient(240px circle at var(--mx, 50%) var(--my, -60%), rgba(var(--tint), .1), transparent 70%),
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, .022) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, rgba(14, 24, 54, .78), rgba(6, 10, 26, .82));
+  transition: transform .5s var(--spring); }
+.about-grid > .mod:nth-child(6n+2) { --tint: 167, 139, 250; } .about-grid > .mod:nth-child(6n+3) { --tint: 251, 191, 36; }
+.about-grid > .mod:nth-child(6n+4) { --tint: 74, 222, 128; } .about-grid > .mod:nth-child(6n+5) { --tint: 251, 113, 133; }
+.about-grid > .mod:nth-child(6n) { --tint: 96, 165, 250; }
+/* Borde reactivo: un anillo de 1 px que se enciende alrededor del cursor. */
+.mod::before { content: ""; position: absolute; inset: 0; padding: 1px; border-radius: inherit; pointer-events: none;
+  background: radial-gradient(170px circle at var(--mx, -300px) var(--my, -300px), rgba(var(--tint), 1), transparent 65%),
+    linear-gradient(rgba(var(--tint), .22), rgba(var(--tint), .22));
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor;
+  mask: linear-gradient(#000 0 0) content-box exclude, linear-gradient(#000 0 0); }
+.mod::after { content: "MOD-" attr(data-mod); position: absolute; top: 14px; right: 16px; pointer-events: none;
+  font: 600 10px ui-monospace, Menlo, monospace; letter-spacing: 2px; color: rgba(var(--tint), .7); }
+.mod:hover { transform: translateY(-3px); }
+.mod-ico { width: 42px; height: 42px; margin-bottom: 12px; font-size: 24px; color: rgb(var(--tint));
+  clip-path: polygon(8px 0, 100% 0, 100% calc(100% - 8px), calc(100% - 8px) 100%, 0 100%, 0 8px);
+  background: rgba(var(--tint), .1); box-shadow: inset 0 0 0 1px rgba(var(--tint), .4); }
+.about-grid h4 { font: 700 15px var(--hud); letter-spacing: .6px; text-transform: uppercase; margin-bottom: 6px; }
+.about-grid > .mod p { font-size: 13px; line-height: 1.55; color: #c1cce2; }
+
+.opt-ico { font-size: 56px; color: var(--violet); margin-bottom: 8px; }
+.opt-ico .spin { transform-box: fill-box; transform-origin: center; animation: spin 12s linear infinite; }
+
+@media (max-width: 600px) {
+  #view-landing .hero { padding-top: 48px; } #view-landing .cosmic-title { margin-top: 44px; }
+  #view-landing .hole-anchor { height: 190px; }
+  .hero-sub { line-height: 1.9; } .hero-sub i { display: block; width: 0; height: 0; margin: 0; box-shadow: none; }
+  #about.panel { padding: 20px 16px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .ship-wrap, .hero-ship *, .cosmic-title::after, .cosmic-title::before, .about-kicker::before, .opt-ico .spin { animation: none !important; }
+  .mod { transition: none; }
+}

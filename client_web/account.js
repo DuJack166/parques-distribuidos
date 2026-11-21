@@ -129,7 +129,7 @@ const Account = {
   toggleEye(btn) {
     const input = $(btn.dataset.eye), show = input.type === "password";
     input.type = show ? "text" : "password";
-    btn.textContent = show ? "🙈" : "👁️";
+    btn.innerHTML = Icons.svg(show ? "eyeOff" : "eye");
     btn.setAttribute("aria-pressed", String(show));
     input.focus();
   },
