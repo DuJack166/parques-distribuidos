@@ -85,7 +85,7 @@ def test_all_screens_exist():
         assert f'id="view-{view}"' in html, view
     for label in ("Registrarse", "Iniciar Sesión", "Jugar en Sala Pública",
                   "Jugar en Sala Privada", "Jugar con Bots", "Crear Sala",
-                  "Unirse a una Sala", "Opciones de configuración (Próximamente)",
+                  "Unirse a una Sala", "Audio y controles", "Movimiento de fichas",
                   "Cerrar sesión", "Iniciar Partida"):
         assert label in html, label
     assert html.count("data-eye=") == 3          # ojo en las 3 contraseñas
@@ -98,13 +98,18 @@ def test_password_is_never_stored_in_the_browser():
     assert "localStorage.setItem" in account
 
 
-def test_about_and_instructions_cover_the_project_rules():
+def test_welcome_and_instructions_cover_the_rules():
     content = _read("content.js")
-    for text in ("Acerca del Juego", "Sockets TCP", "Berkeley", "Bots",
-                 "96 casillas", "Tiro inicial", "3 oportunidades",
-                 "1-1 o 6-6", "se queda", "Tres pares seguidos", "pasillo de color",
-                 "Recomendador IA"):
-        assert text in content, text
+    about = content[content.index("about: `"):content.index("instructions: `")]
+    for text in ("¿Qué es el Parqués?", "Tu misión cósmica", "nave de escape", "Saca pares",
+                 "SEGURO", "Captura", "Instrucciones"):          # presentación para jugadores nuevos
+        assert text in about, text
+    assert "RULES.map" in content and "rulesCards(" in content   # Instrucciones = rules_data.js
+    rules = _read("rules_data.js")
+    for text in ("96 casillas", "Tiro inicial", "3 intentos", "1-1 o 6-6", "se queda",
+                 "tres pares seguidos", "pasillo de color", "cuenta exacta", "no hay barreras",
+                 "Fases de destrucción", "Recomendador IA", "Clic / Toque", "Arrastrar", "Berkeley"):
+        assert text in rules, text
 
 
 @pytest.mark.parametrize("name", ["index.html", "style.css", "screens.css",

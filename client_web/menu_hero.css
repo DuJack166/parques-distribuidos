@@ -58,8 +58,8 @@ body[data-view="menu"] #menu-hero, body[data-view="play"] #menu-hero { display: 
   background:
     linear-gradient(135deg, transparent calc(50% - 1px), rgba(103, 232, 249, .55) 50%, transparent calc(50% + 1px)) top left / 24px 24px no-repeat,
     linear-gradient(135deg, transparent calc(50% - 1px), rgba(103, 232, 249, .55) 50%, transparent calc(50% + 1px)) bottom right / 24px 24px no-repeat,
-    linear-gradient(180deg, rgba(10, 16, 38, .72), rgba(4, 7, 20, .78));
-  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .22); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px); }
+    linear-gradient(180deg, rgba(10, 16, 38, .86), rgba(4, 7, 20, .9));
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .22); }
 .about-head { margin-bottom: 20px; }
 .about-kicker { font: 600 11px ui-monospace, Menlo, monospace; letter-spacing: 3px; text-transform: uppercase; color: var(--cyan); }
 .about-kicker::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 8px; vertical-align: 1px;

@@ -44,8 +44,8 @@ function starTile(size, count, rMin, rMax, seed, scale) {
 /** Sombra y atmósfera comunes: luz desde arriba a la izquierda. */
 function shadeSphere(c, R, glow) {
   const sh = c.createRadialGradient(-R * 0.45, -R * 0.5, R * 0.1, -R * 0.2, -R * 0.2, R * 1.35);
-  sh.addColorStop(0, "rgba(255,255,255,.18)"); sh.addColorStop(0.45, "rgba(0,0,0,0)");
-  sh.addColorStop(0.8, "rgba(2,4,12,.7)"); sh.addColorStop(1, "rgba(2,4,12,.95)");
+  sh.addColorStop(0, "rgba(255,255,255,.2)"); sh.addColorStop(0.42, "rgba(0,0,0,0)");
+  sh.addColorStop(0.68, "rgba(2,4,12,.55)"); sh.addColorStop(0.86, "rgba(2,4,12,.88)"); sh.addColorStop(1, "rgba(2,4,12,.97)");
   c.fillStyle = sh; c.fillRect(-R, -R, 2 * R, 2 * R);
   c.restore();
   const at = c.createRadialGradient(0, 0, R * 0.85, 0, 0, R * 1.18);
@@ -60,11 +60,19 @@ const PLANETS = {
   rock: {base: ["#d7c3b0", "#8f7766", "#43352d"], glow: "220,200,180", craters: true},
   violet: {base: ["#f1d4ff", "#a066d8", "#3b1d6b"], glow: "200,150,255", bands: true, ring: true},
   lava: {base: ["#ffb07a", "#b8401c", "#2d0b07"], glow: "255,120,60", craters: true},
+  // Más variedad (detalles en cosmos_art2.js → planetFeatures)
+  terra: {base: ["#7fd3ff", "#1f6fb8", "#0b2a5c"], glow: "140,200,255", feature: "terra"},
+  mars: {base: ["#f0a479", "#b5532b", "#4a1a0c"], glow: "255,160,120", feature: "mars"},
+  neptune: {base: ["#a8f0ff", "#2b8fd6", "#0b2f6b"], glow: "120,210,255", bands: true, feature: "storm"},
+  toxic: {base: ["#e9ff9a", "#7fb52a", "#22400a"], glow: "200,255,120", bands: true},
+  ringedIce: {base: ["#f4f1e6", "#c9bfa6", "#5f5440"], glow: "240,230,200", bands: true, ring: true},
 };
 
 /** Planeta de radio R (px CSS).  Lienzo de 3.8R con anillo (llega a 1.91R) y 3R sin él
- *  (la atmósfera llega a 1.18R): nada se corta contra el borde del canvas. */
-function paintPlanet(kind, R, seed, scale) {
+ *  (la atmósfera llega a 1.18R): nada se corta contra el borde del canvas.
+ *  `hd`: grano de superficie y luz de borde (planetas cercanos, nítidos);
+ *  `haze` (0–1): bruma azul-violeta que baja el contraste (planetas lejanos). */
+function paintPlanet(kind, R, seed, scale, {hd = false, haze = 0} = {}) {
   const P = PLANETS[kind], rnd = seeded(seed), S = R * (P.ring ? 3.8 : 3);
   const [cv, c] = makeCanvas(S * scale, S * scale);
   c.scale(scale, scale); c.translate(S / 2, S / 2);
@@ -103,9 +111,38 @@ function paintPlanet(kind, R, seed, scale) {
     c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fill();
     c.strokeStyle = "rgba(255,255,255,.18)"; c.lineWidth = r * 0.25; c.stroke();
   }
+  if (P.feature && typeof planetFeatures === "function") planetFeatures(c, P.feature, R, rnd);
+  if (hd) surfaceGrain(c, R, rnd);
   shadeSphere(c, R, P.glow);
+  if (hd) rimLight(c, R, P.glow);
   if (P.ring) ring(true);
+  if (haze > 0) {                                   // bruma espacial: tinte frío sobre lo pintado
+    c.save(); c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = "source-atop";
+    c.fillStyle = `rgba(52,62,128,${haze})`; c.fillRect(0, 0, cv.width, cv.height); c.restore();
+  }
   return cv;
+}
+
+/** Grano fino de superficie (dentro del recorte del planeta). */
+function surfaceGrain(c, R, rnd) {
+  for (let i = 0; i < 260; i++) {
+    const a = rnd() * Math.PI * 2, r = Math.sqrt(rnd()) * R * 0.98;
+    c.fillStyle = rnd() > 0.5 ? "rgba(255,255,255,.07)" : "rgba(0,0,0,.09)";
+    c.fillRect(Math.cos(a) * r, Math.sin(a) * r, R * (0.01 + rnd() * 0.03), R * (0.006 + rnd() * 0.012));
+  }
+}
+
+/** Luz de borde: media luna brillante del lado iluminado (arriba a la izquierda). */
+function rimLight(c, R, glow) {
+  c.save();
+  c.beginPath(); c.arc(0, 0, R, 0, Math.PI * 2); c.clip();
+  const g = c.createRadialGradient(R * 0.22, R * 0.26, R * 0.9, 0, 0, R * 1.02);
+  g.addColorStop(0, `rgba(${glow},0)`); g.addColorStop(0.75, `rgba(${glow},0)`); g.addColorStop(1, `rgba(${glow},.55)`);
+  c.globalCompositeOperation = "lighter";
+  c.fillStyle = g; c.fillRect(-R, -R, 2 * R, 2 * R);
+  c.restore();
+  c.lineWidth = Math.max(1, R * 0.012); c.strokeStyle = `rgba(${glow},.35)`;
+  c.beginPath(); c.arc(0, 0, R, Math.PI * 0.85, Math.PI * 1.75); c.stroke();
 }
 
 /** Galaxia espiral inclinada (radio R px CSS). */
@@ -138,19 +175,6 @@ function fadeEdges(cv, from = 0.55) {
   c.fillStyle = g; c.fillRect(-W / 2, -W / 2, W, W);
   c.restore();
   return cv;
-}
-
-/** Planeta en primer plano: pintado a baja resolución (CSS lo amplía → desenfoque de
- *  cámara horneado, sin filter por cuadro) y con un halo atmosférico que se desvanece. */
-const NEAR_RES = 0.22;
-function paintNearPlanet(kind, R, seed) {
-  const src = paintPlanet(kind, R, seed, NEAR_RES), S = src.width * 1.25;
-  const [cv, c] = makeCanvas(S, S), m = S / 2;
-  const g = c.createRadialGradient(m, m, R * NEAR_RES * 0.9, m, m, m * 0.95);
-  g.addColorStop(0, `rgba(${PLANETS[kind].glow},.22)`); g.addColorStop(1, `rgba(${PLANETS[kind].glow},0)`);
-  c.fillStyle = g; c.fillRect(0, 0, S, S);
-  c.drawImage(src, (S - src.width) / 2, (S - src.height) / 2);
-  return fadeEdges(cv, 0.62);
 }
 
 /** Mosaico de polvo cósmico: motas finas y velos suaves que se repiten sin costuras. */

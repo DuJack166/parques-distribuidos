@@ -17,6 +17,7 @@ from __future__ import annotations
 
 import asyncio
 import codecs
+import mimetypes
 import os
 import socket
 
@@ -34,6 +35,9 @@ app = FastAPI(title="Parques Distribuido - Web Gateway")
 
 _STATIC_DIR = os.path.join(os.path.dirname(os.path.abspath(__file__)),
                            "..", "client_web")
+# Música del cliente (.m4a = AAC en MP4): Python la adivina como «audio/mp4a-latm»,
+# que Safari no reproduce; se sirve con el tipo estándar.
+mimetypes.add_type("audio/mp4", ".m4a")
 
 
 class _RevalidatedStatic(StaticFiles):

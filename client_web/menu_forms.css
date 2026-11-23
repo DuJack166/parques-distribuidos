@@ -10,8 +10,7 @@
 #view-register .panel, #view-login .panel { position: relative; isolation: isolate; border: 0; border-radius: 16px;
   background:
     repeating-linear-gradient(0deg, rgba(255, 255, 255, .018) 0 1px, transparent 1px 3px),
-    linear-gradient(180deg, rgba(16, 24, 56, .56), rgba(6, 10, 28, .5));
-  backdrop-filter: blur(14px) saturate(1.3); -webkit-backdrop-filter: blur(14px) saturate(1.3);
+    linear-gradient(180deg, rgba(16, 24, 56, .8), rgba(6, 10, 28, .78));
   box-shadow: 0 30px 80px rgba(0, 0, 0, .45), inset 0 0 40px rgba(103, 232, 249, .05); }
 /* Borde de energía: un anillo cónico que gira (solo la variable --ang). */
 #view-register .panel::before, #view-login .panel::before { content: ""; position: absolute; inset: 0; z-index: -1;
@@ -34,20 +33,7 @@
 .form .ghost { border-color: rgba(125, 211, 252, .25); }
 
 /* ── Entradas ─────────────────────────────────────────────────── */
-/* Registro: el holograma se despliega desde una línea (scaleY) con un destello. */
-.panel.enter-nova { animation: nova-in .38s cubic-bezier(.16, 1, .3, 1) .12s both; }
-.panel.enter-nova::after { content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
-  background: radial-gradient(ellipse at 50% 50%, rgba(196, 181, 253, .55), rgba(103, 232, 249, .2) 45%, transparent 75%);
-  animation: nova-flash .5s ease-out .12s both; }
-@keyframes nova-in { from { opacity: 0; transform: scale(.94, .06); } 55% { opacity: 1; } to { opacity: 1; transform: none; } }
-@keyframes nova-flash { from { opacity: 1; } to { opacity: 0; } }
-
-/* Inicio de sesión: un láser cian revela el panel de arriba abajo. */
-.panel.enter-scan { animation: scan-in .45s cubic-bezier(.2, .7, .2, 1) both; }
-.panel.enter-scan::after { content: ""; position: absolute; inset: 0; pointer-events: none;
-  background: linear-gradient(to top, #a5f3fc 0 2px, rgba(103, 232, 249, .22) 2px, transparent 46px);
-  filter: drop-shadow(0 0 6px #67e8f9); animation: laser .45s cubic-bezier(.2, .7, .2, 1) both; }
-@keyframes scan-in { from { clip-path: inset(0 0 100% 0); } to { clip-path: inset(0 0 0 0); } }
+/* La entrada normal la hace button_fx.js (BtnFX.reveal); con «reducir movimiento», solo un fundido. */
 @keyframes laser { from { transform: translateY(-100%); opacity: 1; } 85% { opacity: 1; } to { transform: none; opacity: 0; } }
 
 .panel.enter-fade { animation: fade-in .15s ease-out both; }

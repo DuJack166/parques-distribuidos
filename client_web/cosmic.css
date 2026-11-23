@@ -17,7 +17,7 @@ html, body { background: #03050c; }
 #cosmos .stars { position: absolute; left: 0; width: 100%; z-index: 1; background-repeat: repeat; }
 #cosmos .stars-0 { opacity: .9; }
 #cosmos .dust { position: absolute; left: 0; width: 100%; z-index: 0; background-repeat: repeat; opacity: .9; }
-#cosmos .cosmo-near { opacity: .82; }   /* primer plano: desenfoque horneado (cosmos_art.js) */
+/* La opacidad de cada planeta sale de su profundidad (cosmos.js) */
 #cosmos .cosmo-obj { position: absolute; left: 0; top: 0; }
 #cosmos .cosmo-nebula { opacity: .85; }
 
@@ -29,8 +29,11 @@ html, body { background: #03050c; }
 /* ── Partida: la nave ocupa la columna izquierda ───────────────── */
 /* La nave completa (proa .0875·bw, tablero .9356·bw, motores .1193·bw = 1.1424·bw) cabe en
    el alto; a los lados quedan las zonas flotantes del HUD (--side), sin tocar las casillas. */
-#game { position: fixed; inset: 0; z-index: 1; --side: clamp(240px, 19vw, 320px);
-  --bw: min(calc(100vh * .8753), calc(100vw - 2 * (var(--side) + 16px)));
+/* Las alas llegan a .6512·bw del centro: --bw deja a cada lado ≥ 220 px de panel + 12 px de
+   borde + 16 px de aire hasta el ala, y --side es ese hueco real (paneles = --side − 8 px). */
+#game { position: fixed; inset: 0; z-index: 1;
+  --bw: min(calc(100vh * .8753), calc((100vw - 2 * (12px + 16px + 220px)) / 1.3024));
+  --side: min(328px, calc(50vw - var(--bw) * .6512 - 20px));
   --u: calc(var(--bw) / 1257); }
 #board-col { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
   overflow: hidden; background: none; padding: calc(var(--bw) * .0875) 0 calc(var(--bw) * .1193); }

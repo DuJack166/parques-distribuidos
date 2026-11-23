@@ -127,6 +127,9 @@ kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(25
 /* ── Bots, recomendador ampliado y chat ────────────────────────── */
 .botchip { margin-left: 6px; padding: 1px 7px; font-size: 10.5px; font-weight: 700; border-radius: 6px;
   color: #ddd6fe; background: rgba(167,139,250,.18); border: 1px solid rgba(167,139,250,.45); white-space: nowrap; }
+.botchip { display: inline-flex; align-items: center; gap: 4px; }
+.botchip svg, #btn-bot-add svg { width: 14px; height: 14px; flex: none; }
+#btn-bot-add { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
 .bot-x { margin-left: 8px; padding: 2px 8px; }
 .bot-box { margin-bottom: 12px; padding: 10px 12px; border: 1px dashed var(--line); border-radius: 12px; }
 .bot-row { display: flex; gap: 6px; }
@@ -147,3 +150,8 @@ kbd { font-size: 10px; padding: 1px 5px; border-radius: 4px; background: rgba(25
 .chat-form input:focus { border-color: var(--accent); }
 .over-lines { list-style: none; margin: 10px 0; text-align: left; font-size: 13px; }
 .over-lines li { padding: 4px 0; }
+/* Botones y rótulos con icono SVG (sin emojis) */
+.ico-btn, #btn-vote-start { display: inline-flex; align-items: center; justify-content: center; gap: 6px; }
+.ico-btn svg, #btn-vote-start svg, .ico-label svg, .room-card svg, .bot-x svg { width: 15px; height: 15px; flex: none; }
+.ico-label { display: flex; align-items: center; gap: 6px; }
+.room-card svg { vertical-align: -2px; }

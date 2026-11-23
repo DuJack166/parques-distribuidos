@@ -100,7 +100,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btn-settings").addEventListener("click", () => { Hud.tab("main"); Hud.open("settings-modal"); });
   document.querySelectorAll(".set-tab").forEach(b => b.addEventListener("click", () => Hud.tab(b.dataset.tab)));
   $("btn-settings-leave").addEventListener("click", () => { $("settings-modal").hidden = true; Hud.open("leave-modal"); });
-  $("btn-leave-game").addEventListener("click", () => Hud.open("leave-modal"));
   $("btn-leave-confirm").addEventListener("click", () => { $("leave-modal").hidden = true; App.send("ROOM_LEAVE"); });
   $("btn-chat").addEventListener("click", () => Hud.toggleChat());
   $("btn-history").addEventListener("click", () => Hud.history());

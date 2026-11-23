@@ -11,16 +11,18 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Orbitron:wght@600;700;800&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="/static/style.css">
   <link rel="stylesheet" href="/static/screens.css">
-  <link rel="stylesheet" href="/static/cosmic.css"><link rel="stylesheet" href="/static/cosmic_fx.css"><link rel="stylesheet" href="/static/menu_hud.css"><link rel="stylesheet" href="/static/menu_hero.css"><link rel="stylesheet" href="/static/menu_forms.css"><link rel="stylesheet" href="/static/game_hud.css"><link rel="stylesheet" href="/static/game_dice.css"><link rel="stylesheet" href="/static/game_howto.css">
+  <link rel="stylesheet" href="/static/cosmic.css"><link rel="stylesheet" href="/static/cosmic_fx.css"><link rel="stylesheet" href="/static/menu_hud.css"><link rel="stylesheet" href="/static/menu_hero.css"><link rel="stylesheet" href="/static/menu_forms.css"><link rel="stylesheet" href="/static/game_hud.css"><link rel="stylesheet" href="/static/game_dice.css"><link rel="stylesheet" href="/static/game_howto.css"><link rel="stylesheet" href="/static/rules.css">
 </head>
 <body>
-  <div id="cosmos" aria-hidden="true"></div><canvas id="menu-fx" aria-hidden="true"></canvas>
+  <div id="cosmos" aria-hidden="true"></div><canvas id="menu-fx" aria-hidden="true"></canvas><canvas id="fx-burst" aria-hidden="true"></canvas>
 
   <!-- ── PANTALLAS FUERA DE LA PARTIDA ─────────────────────────── -->
   <div id="shell">
+    <button id="btn-mute-landing" class="hud-chip chip-mute landing-mute" type="button" hidden aria-label="Silenciar todo" aria-pressed="false"><span data-icon="speaker"></span></button>
     <header id="topbar" hidden>
       <span class="brand"><span class="brand-ship" data-icon="ship"></span>PARQUÉS <span class="accent">CÓSMICO</span></span>
       <span class="pilot" title="Sesión iniciada"><span class="pilot-avatar" data-icon="avatar"></span><span class="pilot-id"><small>Piloto</small><b id="profile-name"></b></span><span class="led" aria-label="En línea"></span></span>
+      <button id="btn-mute-menu" class="hud-chip chip-mute" type="button" aria-label="Silenciar todo" aria-pressed="false"><span data-icon="speaker"></span></button>
       <button id="btn-stats-menu" class="hud-chip chip-stats" type="button" aria-label="Estadísticas"><span data-icon="stats"></span><span class="chip-txt">Estadísticas</span></button>
       <button id="btn-logout" class="hud-chip chip-logout" type="button" aria-label="Cerrar sesión"><span data-icon="logout"></span><span class="chip-txt">Cerrar sesión</span></button>
     </header>
@@ -88,7 +90,7 @@
       <div class="menu">
         <button class="hud-btn hud-main" data-go="play"><span class="hud-ico" data-icon="play"></span><span class="hud-txt"><b>Jugar</b><small>Salas públicas, privadas o contra Bots</small></span></button>
         <button class="hud-btn" data-go="instructions"><span class="hud-ico" data-icon="book"></span><span class="hud-txt"><b>Instrucciones</b><small>Reglas del Parqués y del recomendador</small></span></button>
-        <button class="hud-btn" data-go="options"><span class="hud-ico" data-icon="gear"></span><span class="hud-txt"><b>Opciones</b><small>Próximamente</small></span></button>
+        <button class="hud-btn" data-go="options"><span class="hud-ico" data-icon="gear"></span><span class="hud-txt"><b>Opciones</b><small>Audio y controles</small></span></button>
       </div>
     </section>
 
@@ -107,7 +109,7 @@
     <section id="view-public" class="view wide" hidden>
       <h2 class="title">Salas Públicas</h2>
       <div id="rooms-grid" class="rooms-grid" aria-live="polite"></div>
-      <button class="ghost back" data-go="play">Volver</button>
+      <button class="back" type="button" data-go="play"><span data-icon="back"></span><span>Volver</span></button>
     </section>
 
     <!-- Sala privada -->
@@ -126,7 +128,7 @@
           <button id="btn-join-private" class="primary off" aria-disabled="true" type="submit">Unirse</button>
         </form>
       </div>
-      <button class="ghost back" data-go="play">Volver</button>
+      <button class="back" type="button" data-go="play"><span data-icon="back"></span><span>Volver</span></button>
     </section>
 
     <!-- Pre-sala -->
@@ -135,7 +137,7 @@
         <div class="sala-header"><span class="badge" id="sala-count">0/4</span> <span id="room-name">Sala</span></div>
         <div id="room-code-box" class="code-box" hidden>
           <span>Código de la sala: <b id="room-code"></b></span>
-          <button id="btn-copy-code" class="ghost small" type="button">📋 Copiar</button>
+          <button id="btn-copy-code" class="ghost small ico-btn" type="button"><span data-icon="copy"></span>Copiar</button>
         </div>
         <div class="card-label">Elige tu color</div>
         <div id="color-grid" class="color-grid"></div>
@@ -149,12 +151,12 @@
               <option value="normal">Normal · oportunista</option>
               <option value="hard">Difícil · estratega</option>
             </select>
-            <button id="btn-bot-add" class="accent-btn" type="button">🤖 Añadir</button>
+            <button id="btn-bot-add" class="accent-btn" type="button"><span data-icon="bot"></span><span>Añadir</span></button>
           </div>
         </div>
         <p id="sala-hint" class="muted small"></p>
         <button id="btn-start" class="primary off" aria-disabled="true">Iniciar Partida</button>
-        <button id="btn-leave-room" class="ghost back" type="button">Salir de la sala</button>
+        <button id="btn-leave-room" class="back back-exit" type="button"><span data-icon="logout"></span><span>Salir de la sala</span></button>
       </div>
     </section>
 
@@ -162,12 +164,22 @@
     <section id="view-instructions" class="view wide" hidden>
       <h2 class="title">Instrucciones</h2>
       <div id="instructions" class="rules"></div>
-      <button class="ghost back" data-go="menu">Volver</button>
+      <button class="back" type="button" data-go="menu"><span data-icon="back"></span><span>Volver</span></button>
     </section>
     <section id="view-options" class="view narrow center" hidden>
       <h2 class="title">Opciones</h2>
-      <div class="panel"><div class="logo opt-ico" data-icon="gear"></div><p class="muted">Opciones de configuración (Próximamente)</p></div>
-      <button class="ghost back" data-go="menu">Volver</button>
+      <div class="panel opt-panel">
+        <section class="set-group audio-mod"><h4><span data-icon="speaker"></span>Audio</h4>
+          <label class="slider"><span>Música</span><input id="opt-music" data-audio="music" type="range" min="0" max="100" step="1" value="60"><output>60%</output></label>
+          <label class="slider"><span>Efectos</span><input id="opt-sfx" data-audio="sfx" type="range" min="0" max="100" step="1" value="80"><output>80%</output></label>
+          <label class="toggle"><input id="opt-mute" data-audio="mute" type="checkbox"><span class="sw"></span>Silenciar todo</label>
+        </section>
+        <section class="set-group"><h4><span data-icon="tap"></span>Movimiento de fichas</h4>
+          <div data-move-slot="move-seg-menu"></div>
+          <p class="muted small opt-note">Se guarda en este navegador y también lo puedes cambiar durante la partida en Configuración.</p>
+        </section>
+      </div>
+      <button class="back" type="button" data-go="menu"><span data-icon="back"></span><span>Volver</span></button>
     </section>
   </div>
 
@@ -188,13 +200,14 @@
   <div id="alarm" hidden aria-hidden="true"></div>
   <div id="cine" hidden><div id="cine-ship"></div><div class="cine-title" aria-live="polite"><span class="cine-kicker">Escape exitoso</span><b id="cine-winner"></b><span id="cine-sub"></span><small class="cine-skip">Haz clic para continuar</small></div></div>
 
-  <script src="/static/hud_markup.js"></script><script src="/static/howto.js"></script><script src="/static/board_geometry.js"></script><script src="/static/cosmic_state.js"></script>
-  <script src="/static/render.js"></script><script src="/static/token_anim.js"></script>
+  <script src="/static/prefs.js"></script><script src="/static/hud_markup.js"></script><script src="/static/rules_data.js"></script><script src="/static/howto.js"></script><script src="/static/board_geometry.js"></script><script src="/static/cosmic_state.js"></script>
+  <script src="/static/token_art.js"></script><script src="/static/render.js"></script><script src="/static/token_anim.js"></script>
   <script src="/static/ui.js"></script><script src="/static/stats.js"></script><script src="/static/app.js"></script>
   <script src="/static/nav.js"></script><script src="/static/content.js"></script><script src="/static/account.js"></script>
   <script src="/static/rooms.js"></script><script src="/static/recommend.js"></script><script src="/static/chat.js"></script>
-  <script src="/static/lobby_bots.js"></script><script src="/static/vote.js"></script>
-  <script src="/static/board_skin.js"></script><script src="/static/cosmos_art.js"></script><script src="/static/cosmos.js"></script><script src="/static/menu_icons.js"></script><script src="/static/menu_fx.js"></script><script src="/static/menu_dice.js"></script><script src="/static/menu_transitions.js"></script><script src="/static/dice3d.js"></script><script src="/static/hud.js"></script>
-  <script src="/static/ship_art.js"></script><script src="/static/deck_art.js"></script><script src="/static/ship_fx.js"></script><script src="/static/ship.js"></script><script src="/static/escape.js"></script><!-- Parqués Cósmico -->
+  <script src="/static/lobby_bots.js"></script><script src="/static/move_click.js"></script><script src="/static/vote.js"></script>
+  <script src="/static/board_skin.js"></script><script src="/static/cosmos_art.js"></script><script src="/static/cosmos_art2.js"></script><script src="/static/cosmos.js"></script><script src="/static/menu_icons.js"></script><script src="/static/menu_icons2.js"></script><script src="/static/menu_absorb.js"></script><script src="/static/menu_fx.js"></script><script src="/static/menu_dice.js"></script><script src="/static/menu_gravity.js"></script><script src="/static/button_fx.js"></script><script src="/static/menu_transitions.js"></script><script src="/static/dice3d.js"></script><script src="/static/hud.js"></script>
+  <script src="/static/ship_art.js"></script><script src="/static/deck_art.js"></script><script src="/static/ship_fx.js"></script><script src="/static/ship.js"></script><script src="/static/escape.js"></script>
+  <script src="/static/audio.js"></script><script src="/static/sfx.js"></script><script src="/static/audio_hooks.js"></script><!-- Parqués Cósmico -->
 </body>
 </html>

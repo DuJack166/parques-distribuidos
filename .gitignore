@@ -9,3 +9,5 @@ data/
 .DS_Store
 .claude/
 *.log
+.playwright-mcp/
+.DS_Store

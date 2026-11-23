@@ -14,6 +14,7 @@ const Nav = {
     if (S.room && view !== "room") view = "room";        // dentro de una sala: solo su pre-sala
     document.querySelectorAll("#shell .view").forEach(v => { v.hidden = v.id !== `view-${view}`; });
     $("topbar").hidden = Nav.OPEN.includes(view);
+    $("btn-mute-landing").hidden = !["landing", "register", "login"].includes(view);   // solo música, sin sesión
     Nav.current = view;
     if (typeof MenuFX !== "undefined" && MenuFX.cv) MenuFX.view(view);   // fondo animado de portada y menús
     $("shell").scrollTop = 0;

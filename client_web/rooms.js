@@ -11,7 +11,7 @@ const Rooms = {
   renderGrid() {
     $("rooms-grid").innerHTML = S.rooms.map(r => {
       const full = r.count >= r.max;
-      const status = r.started ? "En curso 🔒" : `${r.count}/${r.max} ${full ? "Completa" : "Esperando"}`;
+      const status = r.started ? `En curso ${Icons.svg("lock")}` : `${r.count}/${r.max} ${full ? "Completa" : "Esperando"}`;
       return `<button class="room-card${r.started ? " locked" : full ? " full" : ""}" data-room="${esc(r.id)}">
         <span class="room-name">${esc(r.name)}</span>
         <span class="room-status">${status}</span>
@@ -23,7 +23,7 @@ const Rooms = {
     const r = S.rooms.find(x => x.id === id);
     if (!r) return;
     if (r.started)   // aviso de bloqueo reglamentario
-      return Nav.notice("Partida en curso 🔒", `La ${r.name} está bloqueada hasta que termine la partida actual. ` +
+      return Nav.notice("Partida en curso", `La ${r.name} está bloqueada hasta que termine la partida actual. ` +
         "Cuando termine, la sala se reinicia sola a 0/4.");
     App.send("ROOM_JOIN", {room_id: id});
   },
@@ -71,9 +71,9 @@ const Rooms = {
           mine ? "Tu color" : taken ? "Ocupado por: " + esc(owner[c]) : "Libre"}</small></span></button>`;
     }).join("");
     const list = (st.players || []).map(p => `<li>${dot(p.color)}<b>${esc(p.username)}</b>
-      ${p.bot ? `<span class="botchip">🤖 ${BOT_LEVEL[p.bot] || p.bot}</span>` : ""}
+      ${p.bot ? `<span class="botchip">${Icons.svg("bot")}${BOT_LEVEL[p.bot] || p.bot}</span>` : ""}
       <span class="muted">${COLOR_ES[p.color]}</span>${p.username === S.myUser ? '<span class="you">tú</span>' : ""}
-      ${p.bot && room.bots_allowed ? `<button class="ghost small bot-x" data-bot-remove="${p.color}" title="Quitar Bot">✕</button>` : ""}</li>`);
+      ${p.bot && Bots.canManage(room) ? `<button class="ghost small bot-x" data-bot-remove="${p.color}" title="Quitar Bot" aria-label="Quitar Bot">${Icons.svg("close")}</button>` : ""}</li>`);
     // Siempre 4 filas (ocupadas o libres): los botones no se mueven al entrar alguien
     $("player-list").innerHTML = list.concat(
       Array(Math.max(0, 4 - list.length)).fill('<li class="empty">Puesto libre</li>')).join("");
@@ -105,7 +105,7 @@ App.handlers.ROOM_JOINED = p => {
   Nav.go("room");
 };
 App.handlers.ROOM_FAIL = p => (p.locked
-  ? Nav.notice("Partida en curso 🔒", p.reason || "La sala está bloqueada hasta que termine la partida.")
+  ? Nav.notice("Partida en curso", p.reason || "La sala está bloqueada hasta que termine la partida.")
   : UI.toast(p.reason || "No se pudo entrar a la sala", "err"));
 App.handlers.ROOM_LEFT = () => { App.resetLocal(); Nav.go("play"); };
 App.handlers.LOBBY_STATE = p => {

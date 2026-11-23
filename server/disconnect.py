@@ -20,6 +20,9 @@ class DisconnectMixin:
             if not user or self.clients.get(user) is not session:
                 return
             del self.clients[user]
+            if self.host == user:   # el rol de creador pasa al siguiente humano
+                self.host = next((u for u, s in self.clients.items()
+                                  if not s.get("bot")), None)
         with self._state_lock:
             color = session["color"]
             in_turns = self.playing or self.phase == PHASE_INITIAL

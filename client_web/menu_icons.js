@@ -35,6 +35,8 @@ const Icons = {
     warn: `<path d="M12 3.8 21.2 19.5H2.8z" fill="currentColor" fill-opacity=".18"/><path d="M12 9.5v4.6M12 16.8h.01"/>`,
     close: `<path d="M6 6l12 12M18 6 6 18"/>`,
     chevron: `<path d="m6.5 9.5 5.5 5.5 5.5-5.5"/>`,
+    speaker: `<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" fill-opacity=".2"/><path class="blink" d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>`,
+    speakerOff: `<path d="M4 9.5h3.5L12 5.5v13l-4.5-4H4z" fill="currentColor" fill-opacity=".2"/><path d="m15.5 9.5 5 5M20.5 9.5l-5 5"/>`,
   },
 
   svg(name) {

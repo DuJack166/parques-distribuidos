@@ -54,6 +54,7 @@ class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
                  allow_bots: bool = True, on_change=None) -> None:
         self.room_id, self.kind, self.name, self.code = room_id, kind, name, code
         self.allow_bots, self.on_change = allow_bots, on_change
+        self.host: str | None = None   # primer humano en entrar (creador)
         self.port = port if port is not None \
             else int(os.getenv("TCP_PORT", "65432"))   # donde entran los Bots
         self.stats = stats or open_stats()

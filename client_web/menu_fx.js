@@ -1,13 +1,14 @@
 // Archivo generado con asistencia de IA (Claude) – Trazabilidad académica.
 // client_web/menu_fx.js – Parqués Cósmico: capa canvas de la portada y los menús, entre
 // el cielo (cosmos.js) y las pantallas.  Sin sesión: agujero negro con disco de acreción,
-// lente gravitacional y partículas en espiral.  Con sesión (menú y «Jugar»): lluvia de
+// lente gravitacional, partículas en espiral y su campo gravitacional (menu_gravity.js:
+// naves y planetas que traga, y algún dado-meteorito ocasional).  Con sesión (menú y «Jugar»): lluvia de
 // dados-meteorito (menu_dice.js).  Un solo requestAnimationFrame que se detiene en las
 // demás vistas, en la partida y con la pestaña oculta; `pointer-events: none` en CSS.
 "use strict";
 
 const MenuFX = {
-  cv: null, c: null, W: 0, H: 0, dpr: 1, mode: null, raf: 0, last: 0, t: 0, reduced: false,
+  cv: null, c: null, W: 0, H: 0, dpr: 1, mode: null, raf: 0, last: 0, t: 0, dt: 0, reduced: false,
   // Sin sesión: agujero negro.  Con sesión: la misma lluvia de dados en todo el menú (no se corta al navegar).
   MODES: {landing: "hole", register: "hole", login: "hole", menu: "dice", play: "dice", public: "dice",
     private: "dice", room: "dice", instructions: "dice", options: "dice"},
@@ -24,10 +25,10 @@ const MenuFX = {
   },
 
   resize() {
-    this.dpr = Math.min(1.5, devicePixelRatio || 1);
+    this.dpr = Math.min(1.25, devicePixelRatio || 1);   // nítido y liviano (pantalla completa)
     this.W = innerWidth; this.H = innerHeight;
     this.cv.width = Math.round(this.W * this.dpr); this.cv.height = Math.round(this.H * this.dpr);
-    Hole.build(this); Dice.build(this);
+    Hole.build(this); Dice.build(this); Gravity.build(this);
   },
 
   /** Lo llama Nav.go en cada cambio de pantalla. */
@@ -45,14 +46,16 @@ const MenuFX = {
     cancelAnimationFrame(this.raf); this.raf = 0;
     if (!this.live()) { this.c.setTransform(1, 0, 0, 1, 0, 0); this.c.clearRect(0, 0, this.cv.width, this.cv.height); return; }
     if (this.reduced) { this.frame(0); return; }   // un cuadro quieto
-    this.last = performance.now();
+    this.last = performance.now(); this.dt = 0;
     this.raf = requestAnimationFrame(t => this.tick(t));
   },
 
   tick(now) {
     if (!this.live()) return this.wake();
-    const dt = Math.min(0.05, (now - this.last) / 1000);
-    this.last = now; this.frame(dt);
+    // dt suavizado: el jitter del rAF no se nota como tirones en la velocidad.
+    const raw = Math.min(0.05, (now - this.last) / 1000);
+    this.dt = this.dt ? this.dt + (raw - this.dt) * 0.25 : raw;
+    this.last = now; this.frame(Math.min(raw * 1.5, this.dt));
     this.raf = requestAnimationFrame(t => this.tick(t));
   },
 
@@ -62,7 +65,7 @@ const MenuFX = {
     c.setTransform(1, 0, 0, 1, 0, 0);
     c.clearRect(0, 0, this.cv.width, this.cv.height);
     c.setTransform(dpr, 0, 0, dpr, 0, 0);
-    if (this.mode === "hole") Hole.draw(this, dt); else Dice.draw(this, dt);
+    if (this.mode === "hole") { Hole.draw(this, dt); Gravity.draw(this, dt); } else Dice.draw(this, dt);
     Burst.draw(this);                              // ondas de las transiciones (menu_transitions.js)
   },
 };
@@ -77,7 +80,10 @@ function glowSprite(r, stops) {
 
 // ── Agujero negro ──────────────────────────────────────────────────
 const Hole = {
-  R: 0, cx: 0, cy: 0, y0: 0, scroll: 0, TILT: 0.26, disk: null, halo: null, parts: [],
+  R: 0, cx: 0, cy: 0, y0: 0, scroll: 0, TILT: 0.26, disk: null, halo: null, parts: [], glow: 0,
+
+  /** Algo cruzó el horizonte: el disco se enciende ~300 ms (menu_gravity.js). */
+  flash(k = 1) { this.glow = Math.min(1.6, this.glow + k); },
 
   build(fx) {
     const {W, H} = fx;
@@ -100,6 +106,7 @@ const Hole = {
     this.disk = cv; this.out = out;
     this.halo = glowSprite(Math.round(R * 3.4), [[0, "rgba(130,90,255,.34)"], [.45, "rgba(56,140,248,.1)"], [.85, "rgba(20,10,60,0)"], [1, "rgba(20,10,60,0)"]]);
     this.parts = Array.from({length: W < 640 ? 120 : 230}, () => this.spawn(true));
+    Absorb.build(R);                              // jirones, anillo de fotones y chorros (menu_absorb.js)
   },
 
   /** En la portada ocupa su hueco sobre el título (.hole-anchor); en los formularios, el centro. */
@@ -172,6 +179,7 @@ const Hole = {
     }
     this.diskHalf(fx, true);
     this.particles(fx, dt, false);
+    Absorb.debris(fx, dt, false);
     // Horizonte de sucesos: negro absoluto con el anillo de fotones encendido.
     const g = c.createRadialGradient(cx, cy, R * 0.7, cx, cy, R * 1.12);
     g.addColorStop(0, "#000"); g.addColorStop(0.86, "#000"); g.addColorStop(0.93, "rgba(255,226,180,.95)");
@@ -179,6 +187,17 @@ const Hole = {
     c.fillStyle = g; c.beginPath(); c.arc(cx, cy, R * 1.12, 0, Math.PI * 2); c.fill();
     this.diskHalf(fx, false);
     this.particles(fx, dt, true);
+    Absorb.debris(fx, dt, true);
+    Absorb.draw(fx, dt);
+    if (this.glow > 0) {                          // destello de energía en el disco de acreción
+      const k = Math.min(1, this.glow), hr2 = hr * (1.05 + 0.25 * (1 - k));
+      c.globalCompositeOperation = "lighter"; c.globalAlpha = k * 0.9;
+      c.drawImage(this.halo, cx - hr2, cy - hr2 * this.TILT * 2.4, hr2 * 2, hr2 * 2 * this.TILT * 2.4);
+      c.strokeStyle = `rgba(255,226,180,${k * 0.8})`; c.lineWidth = R * 0.08 * k;
+      c.beginPath(); c.ellipse(cx, cy, R * (1.2 + (1 - k) * 1.6), R * (1.2 + (1 - k) * 1.6) * this.TILT * 1.6, 0, 0, Math.PI * 2); c.stroke();
+      c.globalAlpha = 1; c.globalCompositeOperation = "source-over";
+      this.glow = Math.max(0, this.glow - dt / 0.3);
+    }
   },
 };
 

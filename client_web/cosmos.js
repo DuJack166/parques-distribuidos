@@ -1,8 +1,9 @@
 // Archivo generado con asistencia de IA (Claude) – Trazabilidad académica.
 // client_web/cosmos.js – Parqués Cósmico: viaje espacial de fondo.  Capas de estrellas que
 // se repiten sin costuras (tres de ellas titilan con periodos distintos), polvo cósmico,
-// nebulosas que respiran, planetas lejanos lentísimos, planetas cercanos desenfocados
-// (profundidad de campo, solo fuera de la partida), galaxias y planetas que bajan despacio.
+// nebulosas que respiran, planetas lejanos lentísimos y brumosos, planetas cercanos nítidos
+// (solo fuera de la partida), galaxias y planetas que bajan despacio.  Cada planeta o galaxia
+// reserva un carril vertical (todos bajan en línea recta): nunca se cruzan ni se tapan.
 // Todo se mueve con transform/opacity/scale (Web Animations → compositor): cero trabajo
 // por fotograma en el hilo principal.
 "use strict";
@@ -10,8 +11,9 @@
 const Cosmos = {
   root: null, anims: new Set(), rate: 1, k: 0, timers: {}, reduced: false,
   live: {main: 0, far: 0, near: 0}, CAP: {main: 3, far: 4, near: 1},
-  KINDS: ["gas", "galaxy", "ice", "rock", "nebula", "violet", "lava", "ice", "gas", "rock"],
-  FAR: ["violet", "ice", "lava", "gas", "rock"],
+  lanes: new Set(), GAP: 28,     // carriles ocupados [x0, x1] y aire mínimo entre ellos (px)
+  KINDS: ["terra", "galaxy", "gas", "mars", "nebula", "neptune", "ringedIce", "ice", "toxic", "rock", "violet", "lava"],
+  FAR: ["violet", "ice", "lava", "gas", "rock", "terra", "neptune", "mars", "toxic"],
 
   init() {
     this.root = document.getElementById("cosmos");
@@ -20,7 +22,7 @@ const Cosmos = {
     this.layer(dustTile(768, 5, 1), 768, 420, "dust");
     // [lado, estrellas, radio mín/máx, semilla, segundos por vuelta, periodo de titileo]
     [[512, 340, 0.3, 1.0, 11, 240, 0], [512, 80, 0.7, 2.0, 23, 110, 0],
-      [384, 70, 0.35, 1.2, 31, 240, 5300], [448, 60, 0.35, 1.3, 47, 180, 7100], [416, 45, 0.5, 1.6, 59, 150, 9700]]
+      [384, 80, 0.35, 1.3, 31, 240, 5300], [448, 70, 0.4, 1.5, 47, 180, 8300]]      // 2 capas titilan (antes 3)
       .forEach(([size, n, r0, r1, seed, secs, blink], i) =>
         this.layer(starTile(size, n, r0, r1, seed, scale), size, secs, `stars stars-${i}`, blink));
     this.spawn("main", 0.3); this.spawn("main", 0.65);          // el cielo no empieza vacío
@@ -72,27 +74,45 @@ const Cosmos = {
     const W = innerWidth, H = innerHeight, scale = Math.min(2, devicePixelRatio || 1), rnd = Math.random;
     const kind = force || (tier === "main" ? this.KINDS[this.k++ % this.KINDS.length]
       : this.FAR[Math.floor(rnd() * this.FAR.length)]), seed = 101 + (this.k += 3) * 37;
-    let el, w, speed, z = 2;
-    if (tier === "far") {
-      const R = 4 + 10 * rnd();
-      el = paintPlanet(kind, R, seed, scale); w = el.width / scale; speed = 2 + 2 * rnd(); z = 0;
-    } else if (tier === "near") {
-      const R = 140 + 80 * rnd();
-      el = paintNearPlanet(kind, R, seed); w = el.width / NEAR_RES; speed = 34 + 14 * rnd(); z = 4;
+    // Profundidad d (0 = muy lejos, 1 = cerca): de ella salen tamaño, velocidad, opacidad y bruma,
+    // así lo pequeño siempre va lento, tenue y brumoso (parallax coherente).
+    let el, w, speed, z = 2, body = 0, alpha = 1;    // body: diámetro visible (para el carril)
+    const depthPlanet = (d, Rmin, Rmax, vmin, vmax) => {
+      const R = Rmin + (Rmax - Rmin) * d;
+      el = paintPlanet(kind, R, seed, scale, {hd: d > 0.6, haze: 0.5 * (1 - d) ** 1.3});
+      w = el.width / scale; speed = vmin + (vmax - vmin) * d; alpha = 0.45 + 0.55 * d;
+      body = (PLANETS[kind].ring ? 3.8 : 2.4) * R;
+    };
+    if (tier === "far") {                             // lejos: pequeño, lento, con bruma y poco contraste
+      depthPlanet(rnd() * 0.25, 2.5, 7, 1, 2.6); z = 0;
+    } else if (tier === "near") {                     // cerca: nítido, como mucho ~10 % del lado menor
+      const d = 0.85 + 0.15 * rnd(), Rmax = Math.min(W, H) * 0.1;
+      depthPlanet(d, Rmax * 0.7, Rmax, 16, 26); z = 4;
     } else if (kind === "galaxy") {
-      w = 220 + 160 * rnd(); el = paintGalaxy(w / 2, seed, scale); speed = 8; z = 0;
+      w = 200 + 140 * rnd(); el = paintGalaxy(w / 2, seed, scale); speed = 6; z = 0; body = w * 0.8;
     } else if (kind === "nebula") {
       w = Math.max(W, H) * (0.7 + 0.3 * rnd()); el = paintNebula(520, seed); speed = 6; z = 0;
     } else {
-      const R = 26 + 100 * rnd() ** 1.4;
-      el = paintPlanet(kind, R, seed, scale); w = el.width / scale; speed = 10 + R * 0.14;
+      const d = 0.2 + 0.7 * rnd() ** 1.3;
+      depthPlanet(d, 14, 48, 3, 14); z = 1 + Math.round(d * 2);
     }
-    const h = w * el.height / el.width, left = this.k % 2;
-    const x = kind === "nebula" || tier === "far" ? rnd() * W - w / 2
-      : left ? rnd() * W * 0.32 - w * 0.35 : W * 0.68 + rnd() * W * 0.32 - w * 0.65;
+    const h = w * el.height / el.width;
+    const pick = () => {
+      const left = this.k++ % 2;
+      return kind === "nebula" || tier === "far" ? rnd() * W - w / 2
+        : left ? rnd() * W * 0.32 - w * 0.35 : W * 0.68 + rnd() * W * 0.32 - w * 0.65;
+    };
+    let x = pick(), lane = null;
+    if (body) {                                       // carril libre (hasta 8 intentos) o se pospone
+      for (let i = 0; i < 8 && !this.laneFree(x + w / 2, body); i++) x = pick();
+      if (!this.laneFree(x + w / 2, body)) return;
+      lane = [x + w / 2 - body / 2, x + w / 2 + body / 2];
+      this.lanes.add(lane);
+    }
     const rot = rnd() * 40 - 20, spin = (rnd() - 0.5) * 16;
     el.className = `cosmo-obj cosmo-${tier === "main" ? kind : tier}`;
     Object.assign(el.style, {width: `${w}px`, height: `${h}px`, zIndex: z});
+    if (alpha < 1) el.style.opacity = alpha.toFixed(2);
     this.root.append(el); this.live[tier]++;
     if (kind === "nebula" && !this.reduced)                       // respira despacio (scale + opacidad)
       el.animate([{scale: "1", opacity: 0.6}, {scale: "1.06", opacity: 0.92}],
@@ -103,8 +123,15 @@ const Cosmos = {
     const ms = (H + h) / speed * 1000;
     const a = this.track(el.animate([{transform: from}, {transform: to}], {duration: ms, easing: "linear"}));
     a.currentTime = ms * at;
-    a.onfinish = () => { el.remove(); this.live[tier]--; this.anims.delete(a); };
+    a.onfinish = () => { el.remove(); this.live[tier]--; this.anims.delete(a); this.lanes.delete(lane); };
     if (this.paused) el.getAnimations().forEach(x => x.pause());
+  },
+
+  /** ¿El carril centrado en `cx` con ancho `body` no toca ninguno ocupado? */
+  laneFree(cx, body) {
+    const a = cx - body / 2 - this.GAP, b = cx + body / 2 + this.GAP;
+    for (const [x0, x1] of this.lanes) if (a < x1 && b > x0) return false;
+    return true;
   },
 
   /** Configuración de la partida: congela (o reanuda) todo el viaje de fondo. */

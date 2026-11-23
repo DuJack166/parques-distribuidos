@@ -1,63 +1,50 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 // client_web/content.js – Textos largos y modales que se insertan en index.html al cargar:
-// «Acerca del Juego» (portada), «Instrucciones» (reglas del proyecto) y los modales.
+// presentación para jugadores nuevos (portada), «Instrucciones» (todas las reglas, por pestañas,
+// desde rules_data.js) y los modales.
 "use strict";
 
 const Content = {
   about: `
-    <div class="about-head"><span class="about-kicker">Telemetría del sistema</span>
-      <h2>Acerca del Juego</h2>
-      <p>Este es un <b>Parqués colombiano en red</b> para 2 a 4 jugadores, construido como proyecto de
-        Sistemas Distribuidos: el tablero que ves solo pinta lo que decide un servidor central.</p></div>
-    <div class="about-grid">
-      <div class="mod" data-mod="01"><span class="mod-ico" data-icon="socket"></span><h4>Sockets TCP y concurrencia</h4><p>Cada jugador (y cada Bot) es un cliente con su propio
-        socket TCP y su propio hilo en el servidor. Un semáforo garantiza que solo juega quien tiene el turno.</p></div>
-      <div class="mod" data-mod="02"><span class="mod-ico" data-icon="clock"></span><h4>Relojes sincronizados</h4><p>Al iniciar cada partida se ejecuta el Algoritmo de Berkeley:
-        el servidor consulta el reloj de todos y les envía el ajuste para que marquen la misma hora.</p></div>
-      <div class="mod" data-mod="03"><span class="mod-ico" data-icon="brain"></span><h4>Recomendador con IA</h4><p>Un motor calcula con probabilidades exactas (los 36 tiros posibles)
-        la mejor jugada y te la explica en una frase; una IA generativa opcional solo redacta ese consejo.</p></div>
-      <div class="mod" data-mod="04"><span class="mod-ico" data-icon="bot"></span><h4>Bots</h4><p>Puedes jugar contra 1 a 3 Bots de dificultad Normal o Difícil. Usan el mismo
-        protocolo y las mismas reglas que un humano, y conversan en el chat.</p></div>
-      <div class="mod" data-mod="05"><span class="mod-ico" data-icon="rooms"></span><h4>Salas</h4><p>10 salas públicas, salas privadas con código para tus amigos y partidas
-        individuales contra Bots, todas al mismo tiempo.</p></div>
-      <div class="mod" data-mod="06"><span class="mod-ico" data-icon="stats"></span><h4>Estadísticas</h4><p>Tu cuenta guarda victorias e historial en una base de datos, con
-        ranking global y probabilidad de victoria en vivo.</p></div>
-    </div>`,
+    <div class="about-head"><span class="about-kicker">Bienvenida a bordo</span>
+      <h2>Escapa antes de que la nave estalle</h2>
+      <p>Un juego de mesa clásico en el espacio: lanza los dados, avanza tus fichas y llega primero al centro.</p></div>
+    <div class="intro-grid">
+      <article class="intro-card"><span class="intro-ico" data-icon="ringPlanet"></span>
+        <h4>¿Qué es el Parqués?</h4>
+        <p>Es el juego de mesa más querido de Colombia: de 2 a 4 jugadores, cada uno con <b>4 fichas</b> de su color,
+          compiten con dos dados por dar la vuelta al tablero y llegar a la meta. Hay suerte, pero también estrategia:
+          cuándo avanzar, cuándo protegerte y cuándo atacar.</p></article>
+      <article class="intro-card"><span class="intro-ico" data-icon="escape"></span>
+        <h4>Tu misión cósmica</h4>
+        <p>El tablero es la cubierta de una <b>nave nodriza</b> que se va rompiendo a medida que la partida avanza.
+          En el centro espera la <b>nave de escape</b>: gana quien suba primero sus 4 fichas a bordo antes de que
+          la nodriza colapse.</p></article>
+      <article class="intro-card"><span class="intro-ico" data-icon="meteor"></span>
+        <h4>Cómo se juega, en 30 segundos</h4>
+        <ol class="intro-steps">
+          <li><b>Saca pares</b> para liberar tus fichas de la cárcel.</li>
+          <li><b>Avanza</b> con cada dado por separado o con la suma.</li>
+          <li>Refúgiate en las casillas <b>SEGURO</b> y <b>SALIDA</b>: ahí nadie te captura.</li>
+          <li><b>Captura</b> cayendo sobre un rival: vuelve a su cárcel.</li>
+          <li>Entra por tu pasillo de color y llega <b>exacto</b> a la nave del centro.</li>
+        </ol></article>
+    </div>
+    <p class="intro-note"><span data-icon="book"></span>
+      <span><b>Regístrate o inicia sesión</b> para consultar la guía completa en <b>Instrucciones</b>:
+        turnos, pares, capturas, la llegada a la Meta y el Recomendador con IA.</span></p>`,
 
   instructions: `
-    <section><h3>🎯 Objetivo</h3>
-      <p>Gana quien lleve primero sus <b>4 fichas</b> desde la Cárcel hasta la <b>Meta</b>, recorriendo el tablero
-        y su pasillo de color.</p></section>
-    <section><h3>🗺️ El tablero</h3><ul>
-      <li><b>96 casillas</b>: 68 casillas comunes alrededor del tablero y 4 pasillos de llegada de 7 casillas, uno por color.</li>
-      <li><b>12 casillas seguras</b>: las 8 marcadas «SEGURO» y las 4 «SALIDA» (una por color). En ellas nadie puede ser capturado.</li>
-      <li>Cada jugador empieza con sus 4 fichas en la <b>Cárcel</b> de su color.</li></ul></section>
-    <section><h3>🎲 Tiro inicial</h3>
-      <p>Antes de empezar, cada jugador lanza los dados una vez, por turnos. El puntaje más alto abre la partida;
-        si hay empate, solo los empatados vuelven a lanzar. Después el turno rota hacia la derecha.</p></section>
-    <section><h3>🔓 Salir de la Cárcel</h3><ul>
-      <li>Con <b>todas</b> tus fichas disponibles en la Cárcel tienes <b>3 oportunidades</b> por turno para sacar pares (1-1, 2-2 … 6-6).</li>
-      <li>Durante toda la partida (también la primera salida): con <b>1-1 o 6-6</b> salen todas las fichas que tengas en la Cárcel; con <b>2-2, 3-3, 4-4 o 5-5</b> salen máximo 2.</li>
-      <li>La salida es automática y consume ese par: conservas el turno y lanzas de nuevo para mover.</li>
-      <li>Si tienes al menos una ficha en el recorrido, tu turno es un solo lanzamiento normal.</li></ul></section>
-    <section><h3>♟️ Mover</h3><ul>
-      <li>Pulsa «Lanzar dados» (o la tecla Espacio) y <b>arrastra</b> una ficha hasta una casilla resaltada.</li>
-      <li>Puedes jugar los dos dados por separado (con una o dos fichas) o sumados en una sola ficha.</li>
-      <li>Para entrar a la Meta necesitas la cuenta exacta.</li>
-      <li>Cada turno dura máximo <b>1:30</b>: si se agota, el juego lanza y mueve por ti al azar.</li></ul></section>
-    <section><h3>✨ Pares</h3><ul>
-      <li>Sacar par te da <b>un lanzamiento adicional</b>.</li>
-      <li><b>Tres pares seguidos</b> en el mismo turno te dan un premio: eliges una de tus fichas y la <b>coronas</b> (va directo a la Meta).</li></ul></section>
-    <section><h3>💥 Capturas y protección</h3><ul>
-      <li>Si tu ficha termina su movimiento en una casilla ocupada por una ficha rival, la envías a su <b>Cárcel</b>.</li>
-      <li>No hay captura en los <b>Seguros</b>, en las <b>Salidas</b> ni dentro del <b>pasillo de color</b> de cada jugador.</li>
-      <li>Si capturas usando un solo dado, esa ficha <b>se queda</b> en la casilla de la captura: el otro dado debes usarlo con otra ficha (si ninguna puede, se pierde).</li></ul></section>
-    <section><h3>🧠 Recomendador IA</h3>
-      <p>En tu turno aparece la tarjeta «Recomendación» con la jugada sugerida, por qué conviene y su nivel de riesgo.
-        Una línea punteada la señala en el tablero y el botón «Aplicar jugada» la ejecuta por ti. Es solo un consejo: tú decides.</p></section>
-    <section><h3>💬 Además</h3>
-      <p>Usa el chat para hablar con los demás jugadores y con los Bots, y revisa el ranking, tu historial y tu
-        probabilidad de victoria en «Estadísticas».</p></section>`,
+    <p class="rules-intro">Todas las reglas que aplica el servidor en cada partida, por temas.</p>
+    <nav class="rules-tabs" role="tablist" aria-label="Temas de las reglas">${RULES.map((g, i) => `
+      <button class="rules-tab${i ? "" : " on"}" role="tab" type="button" id="rt-${g.id}" data-rules="${g.id}"
+        aria-selected="${!i}" aria-controls="rp-${g.id}" tabindex="${i ? -1 : 0}">
+        <span data-icon="${g.icon}"></span><span>${g.tab}</span></button>`).join("")}
+    </nav>
+    ${(() => { let n = 0; return RULES.map((g, i) => {
+      const html = `<div class="rules-panel howto-grid" role="tabpanel" id="rp-${g.id}" aria-labelledby="rt-${g.id}"${i ? " hidden" : ""}>
+        ${rulesCards(g.cards, n)}</div>`;
+      n += g.cards.length; return html; }).join(""); })()}`,
 
   modals: `
   <div id="stats-modal" class="modal" hidden>
@@ -102,3 +89,41 @@ const Content = {
 document.getElementById("about").innerHTML = Content.about;
 document.getElementById("instructions").innerHTML = Content.instructions;
 document.getElementById("modals").innerHTML = Content.modals;
+
+/** Pestañas de «Instrucciones» (patrón tablist: clic y flechas). */
+function rulesTab(id, focus) {
+  document.querySelectorAll(".rules-tab").forEach(t => {
+    const on = t.dataset.rules === id;
+    t.classList.toggle("on", on); t.setAttribute("aria-selected", String(on)); t.tabIndex = on ? 0 : -1;
+    if (on && focus) t.focus();
+  });
+  document.querySelectorAll(".rules-panel").forEach(p => { p.hidden = p.id !== `rp-${id}`; });
+}
+document.getElementById("instructions").addEventListener("click", e => {
+  const t = e.target.closest(".rules-tab");
+  if (t) rulesTab(t.dataset.rules);
+});
+document.getElementById("instructions").addEventListener("keydown", e => {
+  if (!e.target.closest(".rules-tab") || !["ArrowLeft", "ArrowRight"].includes(e.key)) return;
+  const ids = RULES.map(g => g.id), cur = ids.indexOf(e.target.dataset.rules);
+  rulesTab(ids[(cur + (e.key === "ArrowRight" ? 1 : ids.length - 1)) % ids.length], true);
+});
+
+/** Todas las tarjetas de Instrucciones miden lo mismo: el alto de la más larga (de todas las
+ *  pestañas).  Se mide de forma síncrona (sin pintar en medio) al entrar y al redimensionar. */
+function rulesFit() {
+  const root = document.getElementById("instructions"), panels = [...root.querySelectorAll(".rules-panel")];
+  if (document.getElementById("view-instructions").hidden) return;
+  const was = panels.map(p => p.hidden);
+  root.style.setProperty("--rule-h", "auto");
+  panels.forEach(p => { p.hidden = false; });
+  const h = Math.max(...[...root.querySelectorAll(".howto-card")].map(c => c.offsetHeight));
+  panels.forEach((p, i) => { p.hidden = was[i]; });
+  root.style.setProperty("--rule-h", `${h}px`);
+}
+Nav.enter.instructions = rulesFit;
+{
+  let t = 0;
+  addEventListener("resize", () => { clearTimeout(t); t = setTimeout(rulesFit, 120); });
+  if (document.fonts) document.fonts.ready.then(rulesFit);
+}

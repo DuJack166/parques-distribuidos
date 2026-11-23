@@ -20,10 +20,9 @@
 [data-icon] { display: inline-flex; align-items: center; justify-content: center; line-height: 0; }
 
 /* ── Barra de mando (sesión iniciada) ─────────────────────────── */
-#topbar { gap: 10px; padding: 10px 20px; background: linear-gradient(180deg, rgba(5, 9, 24, .82), rgba(5, 9, 24, .45));
+#topbar { gap: 10px; padding: 10px 20px; background: linear-gradient(180deg, rgba(5, 9, 24, .94), rgba(5, 9, 24, .72));
   border-bottom: 1px solid transparent;
-  border-image: linear-gradient(90deg, transparent, var(--edge) 20%, rgba(167, 139, 250, .45) 80%, transparent) 1;
-  backdrop-filter: blur(10px) saturate(1.2); -webkit-backdrop-filter: blur(10px) saturate(1.2); }
+  border-image: linear-gradient(90deg, transparent, var(--edge) 20%, rgba(167, 139, 250, .45) 80%, transparent) 1; }
 #topbar .brand { display: inline-flex; align-items: center; gap: 8px; font: 700 15px var(--display); letter-spacing: 2px; }
 #topbar .brand .accent { color: var(--cyan); }
 .brand-ship { width: 18px; height: 26px; } .brand-ship .hero-ship { width: 100%; height: 100%; }
@@ -66,9 +65,8 @@ body[data-view="menu"] #topbar .brand, body[data-view="play"] #topbar .brand { v
     linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .7) 50%, transparent calc(50% + 1px)) top left / var(--cut) var(--cut) no-repeat,
     linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .7) 50%, transparent calc(50% + 1px)) bottom right / var(--cut) var(--cut) no-repeat,
     radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--tint), .16), transparent 70%),
-    linear-gradient(180deg, rgba(20, 30, 64, .7), var(--glass));
+    linear-gradient(180deg, rgba(20, 30, 64, .86), rgba(8, 13, 32, .84));
   box-shadow: inset 0 0 0 1px rgba(var(--tint), .32), inset 0 1px 0 rgba(255, 255, 255, .06);
-  backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
   transition: transform .55s var(--spring), box-shadow .25s ease; }
 .hud-btn::after { content: ""; position: absolute; inset: 0; z-index: -1; pointer-events: none;
   background: linear-gradient(180deg, transparent 0, rgba(var(--tint), .0) 30%, rgba(var(--tint), .22) 50%, transparent 70%);
@@ -117,9 +115,8 @@ body[data-view="menu"] #topbar .brand, body[data-view="play"] #topbar .brand { v
   background:
     linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .85) 50%, transparent calc(50% + 1px)) top left / 16px 16px no-repeat,
     linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .85) 50%, transparent calc(50% + 1px)) bottom right / 16px 16px no-repeat,
-    rgba(6, 14, 34, .62);
+    rgba(6, 14, 34, .82);
   box-shadow: inset 0 0 0 1px rgba(var(--tint), .55), inset 0 0 22px rgba(var(--tint), .1);
-  backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
   transition: transform .55s var(--spring), box-shadow .25s, color .2s; }
 .tac-btn.tac-primary { --tint: 196, 181, 253; color: #fff;
   background:
@@ -127,7 +124,16 @@ body[data-view="menu"] #topbar .brand, body[data-view="play"] #topbar .brand { v
     linear-gradient(135deg, transparent calc(50% - 1px), rgba(var(--tint), .9) 50%, transparent calc(50% + 1px)) bottom right / 16px 16px no-repeat,
     linear-gradient(120deg, rgba(124, 58, 237, .85), rgba(37, 99, 235, .75)); }
 .tac-btn:hover { box-shadow: inset 0 0 0 1px rgba(var(--tint), 1), inset 0 0 30px rgba(var(--tint), .25), 0 0 26px rgba(var(--tint), .25); }
-.tac-btn:active { transform: scale(.96); transition-duration: .08s; transition-timing-function: ease-out; }
+.tac-btn:active { transform: scale(.97); transition-duration: .08s; transition-timing-function: ease-out; }
+/* Halo que sigue al cursor (button_fx.js pone --mx/--my); solo opacidad, sin repintar el borde. */
+.tac-btn::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0;
+  background: radial-gradient(120px circle at var(--mx, 50%) var(--my, 50%), rgba(var(--tint), .2), transparent 70%);
+  transition: opacity .3s cubic-bezier(.22, 1, .36, 1); }
+.tac-btn:hover::before { opacity: 1; }
+.tac-btn > span { position: relative; }
+/* Ondas y partículas de los botones: capa de pantalla completa POR ENCIMA de las pantallas
+   (debajo de modales y avisos), así nada se recorta contra el botón o su contenedor. */
+#fx-burst { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 15; pointer-events: none; overflow: visible; }
 
 /* Ojo de la contraseña (SVG) */
 .eye { font-size: 20px; color: #9fb0d0; display: inline-flex; align-items: center; justify-content: center; }
@@ -144,3 +150,7 @@ body[data-view="menu"] #topbar .brand, body[data-view="play"] #topbar .brand { v
   .hud-btn:hover::after, .led::after, .ico * { animation: none !important; }
   .hud-btn, .tac-btn { transition: box-shadow .2s; }
 }
+
+/* Silenciar en portada, registro e inicio de sesión (sin sesión no hay barra superior) */
+.landing-mute { position: fixed; top: 14px; right: 16px; z-index: 12; }
+.landing-mute[hidden] { display: none; }

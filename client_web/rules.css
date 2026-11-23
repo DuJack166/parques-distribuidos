@@ -1,0 +1,69 @@
+/* Archivo generado con asistencia de IA (Claude) – Trazabilidad académica.
+   client_web/rules.css – Parqués Cósmico: presentación de la portada para jugadores nuevos,
+   «Instrucciones» por pestañas (tarjetas .howto-card de game_howto.css), panel «Opciones» y el
+   control segmentado del modo de movimiento (también en Configuración).  Solo visual. */
+
+/* ── Portada: presentación ─────────────────────────────────────── */
+#about .about-head h2 { font: 700 clamp(20px, 2.4vw, 26px) var(--display); letter-spacing: 1px; color: #fff; }
+.intro-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; margin-top: 18px; }
+.intro-card { position: relative; padding: 18px 18px 16px; border-radius: 14px; background: rgba(6, 10, 28, .55);
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .16); }
+.intro-card h4 { margin: 12px 0 8px; font: 700 15px var(--hud); letter-spacing: .6px; text-transform: uppercase; color: #fff; }
+.intro-card p, .intro-steps li { font-size: 14px; line-height: 1.6; color: #c8d3e8; }
+.intro-card b { color: #fff; }
+.intro-ico { display: grid; place-items: center; width: 42px; height: 42px; font-size: 24px; border-radius: 11px;
+  color: var(--cyan); background: rgba(103, 232, 249, .08); box-shadow: inset 0 0 0 1px rgba(103, 232, 249, .32); }
+.intro-card:nth-child(2) .intro-ico { color: var(--violet); background: rgba(167, 139, 250, .1); box-shadow: inset 0 0 0 1px rgba(167, 139, 250, .38); }
+.intro-card:nth-child(3) .intro-ico { color: var(--amber); background: rgba(251, 191, 36, .08); box-shadow: inset 0 0 0 1px rgba(251, 191, 36, .35); }
+.intro-steps { margin: 0; padding-left: 20px; } .intro-steps li { margin-bottom: 4px; }
+.intro-steps li::marker { font: 700 12px var(--hud); color: var(--amber); }
+.intro-note { display: flex; align-items: center; gap: 12px; margin-top: 16px; padding: 12px 16px; border-radius: 12px;
+  font-size: 14px; line-height: 1.5; color: #dbeafe;
+  background: linear-gradient(90deg, rgba(103, 232, 249, .1), rgba(167, 139, 250, .08));
+  box-shadow: inset 0 0 0 1px rgba(103, 232, 249, .26); }
+.intro-note [data-icon] { flex: none; font-size: 22px; color: var(--cyan); }
+.intro-note b { color: #fff; }
+@media (max-width: 860px) { .intro-grid { grid-template-columns: 1fr; } }
+
+/* ── Instrucciones: pestañas y tarjetas ───────────────────────── */
+.rules-intro { margin-bottom: 14px; color: #aab8d4; font-size: 14px; }
+.rules-tabs { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+.rules-tab { display: inline-flex; align-items: center; gap: 8px; padding: 9px 14px; border-radius: 999px;
+  font: 600 13px var(--hud); letter-spacing: .5px; color: #cbd5e1; background: rgba(8, 13, 32, .55);
+  box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .18);
+  transition: color .2s, background-color .2s, box-shadow .2s, transform .15s; }
+.rules-tab [data-icon] { font-size: 17px; color: var(--cyan); }
+.rules-tab:hover { color: #fff; background: rgba(34, 211, 238, .1); }
+.rules-tab:active { transform: scale(.97); }
+.rules-tab.on { color: #04111f; background: linear-gradient(135deg, #67e8f9, #a78bfa);
+  box-shadow: 0 0 18px rgba(103, 232, 249, .28); }
+.rules-tab.on [data-icon] { color: #04111f; }
+.rules-tab:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.rules-panel:not([hidden]) { animation: rules-in .32s cubic-bezier(.22, 1, .36, 1); }
+.rules-panel .howto-card { background: rgba(6, 10, 28, .9); }
+@keyframes rules-in { from { opacity: 0; transform: translateY(6px); } }
+#view-instructions .rules { max-width: 980px; margin: 0 auto; }
+
+/* ── Opciones (menú) ──────────────────────────────────────────── */
+#view-options .opt-panel { width: min(520px, 100%); text-align: left; }
+#view-options .set-group:first-child { margin-top: 0; }
+.opt-note { margin-top: 10px; }
+
+/* Control segmentado «Clic / Toque · Arrastrar» */
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.seg-opt { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 12px; text-align: left;
+  color: #cbd5e1; background: rgba(4, 8, 22, .5); box-shadow: inset 0 0 0 1px rgba(125, 211, 252, .2);
+  transition: color .2s, background-color .2s, box-shadow .25s, transform .15s; }
+.seg-opt [data-icon] { flex: none; font-size: 22px; color: var(--cyan); }
+.seg-opt b { display: block; font: 700 13px var(--hud); letter-spacing: .4px; color: inherit; }
+.seg-opt small { display: block; font-size: 11.5px; line-height: 1.35; color: #94a3b8; }
+.seg-opt:hover { color: #fff; background: rgba(34, 211, 238, .08); }
+.seg-opt:active { transform: scale(.98); }
+.seg-opt.on { color: #fff; background: rgba(34, 211, 238, .12);
+  box-shadow: inset 0 0 0 1.5px var(--cyan), 0 0 16px rgba(34, 211, 238, .2); }
+.seg-opt:focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+@media (max-width: 480px) { .seg { grid-template-columns: 1fr; } }
+@media (prefers-reduced-motion: reduce) { .rules-panel:not([hidden]) { animation: none; } }
+#view-instructions .rules-panel { grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); grid-auto-rows: var(--rule-h, auto); align-items: stretch; }
+#view-instructions .rules-panel .howto-card { height: 100%; }   /* mismo alto en todas las pestañas (rulesFit, content.js) */
+#view-instructions .howto-card p, #view-instructions .howto-card li { font-size: 14px; }

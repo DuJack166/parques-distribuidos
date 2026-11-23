@@ -10,7 +10,8 @@
 * Nombres únicos en la sala sin distinguir mayúsculas (``TurnManager``).
 * Sala bloqueada mientras haya una partida en curso.
 * Bots: ``BOT_ADD`` / ``BOT_REMOVE`` (1 a 3, con dificultad) solo en las
-  salas que los admiten (``allow_bots``: «Jugar con Bots»); en las
+  salas que los admiten (``allow_bots``: «Jugar con Bots» y salas
+  privadas, donde solo el creador —``host``— los añade o quita); en las
   públicas se añaden por votación (``bot_vote``).
 """
 from __future__ import annotations
@@ -48,7 +49,7 @@ class LobbyMixin:
     def info(self) -> dict:
         return {"id": self.room_id, "kind": self.kind, "name": self.name,
                 "code": self.code, "bots_allowed": self.allow_bots,
-                "bot_vote": self.kind == "public"}
+                "bot_vote": self.kind == "public", "host": self.host}
 
     def summary(self) -> dict:
         """Fila del listado de salas (``ROOMS_STATE``)."""
@@ -122,6 +123,8 @@ class LobbyMixin:
             session["color"], session["bot"], session["room"] = color, level, self
             with self._lock:
                 self.clients[user] = session
+            if not ticket and self.host is None:
+                self.host = user            # creador de la sala
         payload = {"room": self.info(), "your_color": color, "username": user,
                    "players": self._players(), "ai": self.llm.status()}
         self._send(session, make_msg("AUTH_OK" if ticket else "ROOM_JOINED",
@@ -168,14 +171,24 @@ class LobbyMixin:
             return
         error = "En las salas públicas los Bots se añaden por votación" \
             if self.kind == "public" else \
-            "Los Bots solo se añaden en «Jugar con Bots» o votando en sala pública" \
-            if not self.allow_bots else self.bots.add(
+            "Los Bots solo se añaden en «Jugar con Bots», en salas privadas o votando en sala pública" \
+            if not self.allow_bots else self._not_host(session) or self.bots.add(
                 str(p.get("color", "")), str(p.get("difficulty", "normal")))
         if error:
             self._send(session, make_msg("ERROR", {"reason": error}))
 
+    def _not_host(self, session: dict) -> str | None:
+        """En sala privada solo el creador maneja los Bots."""
+        if self.kind == "private" and session["username"] != self.host:
+            return "Solo el creador de la sala puede añadir o quitar Bots"
+        return None
+
     def _on_bot_remove(self, session: dict, p: dict) -> None:
         if session.get("bot") or self.game_started:
+            return
+        error = self._not_host(session)
+        if error:
+            self._send(session, make_msg("ERROR", {"reason": error}))
             return
         if not self.bots.remove(str(p.get("color", ""))):
             self._send(session, make_msg("ERROR", {

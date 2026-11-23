@@ -11,13 +11,13 @@ document.getElementById("bot-box").insertAdjacentHTML("afterend", `
         <option value="normal">Normal · oportunista</option>
         <option value="hard">Difícil · estratega</option>
       </select>
-      <button id="btn-vote-start" class="accent-btn" type="button">🗳️ Proponer Bot</button>
+      <button id="btn-vote-start" class="accent-btn" type="button"><span data-icon="bot"></span>Proponer Bot</button>
     </div>
     <div id="vote-open" hidden>
       <p id="vote-text" class="vote-text"></p>
       <div class="bot-row">
-        <button id="btn-vote-yes" class="accent-btn" type="button">👍 Sí</button>
-        <button id="btn-vote-no" class="ghost" type="button">👎 No</button>
+        <button id="btn-vote-yes" class="accent-btn ico-btn" type="button"><span data-icon="check"></span>Sí</button>
+        <button id="btn-vote-no" class="ghost ico-btn" type="button"><span data-icon="close"></span>No</button>
       </div>
     </div>
   </div>`);

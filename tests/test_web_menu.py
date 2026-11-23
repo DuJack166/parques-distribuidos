@@ -30,7 +30,8 @@ def test_landing_menus_and_topbar_have_no_emojis():
 
 
 def test_menu_icons_are_svg_and_every_icon_exists():
-    html, icons = _read("index.html") + _read("content.js"), _read("menu_icons.js")
+    html = _read("index.html") + _read("content.js") + _read("rules_data.js") + _read("prefs.js")
+    icons = _read("menu_icons.js") + _read("menu_icons2.js")
     names = set(re.findall(r'data-icon="(\w+)"', html))
     assert {"play", "book", "gear", "globe", "key", "bot", "back", "stats", "logout", "avatar", "ship"} <= names
     for name in names - {"ship"}:
@@ -74,7 +75,7 @@ def test_ringed_planets_get_room_for_their_rings_and_glows_fade_out():
     art = _read("cosmos_art.js")
     assert re.search(r"S = R \* \(P\.ring \? 3\.[5-9]", art)            # anillo hasta 1.91R
     assert "x = r + rnd() * (W - 2 * r)" in art                          # nubes dentro del lienzo
-    assert art.count("return fadeEdges(") >= 3                           # galaxia, nebulosa, primer plano
+    assert art.count("return fadeEdges(") >= 2                           # galaxia y nebulosa (los planetas ya no se desenfocan)
     assert "rgba(0,0,0,0)" in art[art.index("function fadeEdges"):]
 
 
@@ -100,9 +101,13 @@ def test_dice_fall_slower_and_a_shooting_star_crosses_now_and_then():
     assert "shoot: true" in dice and "nextShot = 6 + Math.random() * 8" in dice
 
 
-def test_space_has_twinkle_dust_far_and_blurred_near_planets():
-    cosmos = _read("cosmos.js")
-    assert "dustTile(" in cosmos and "paintNearPlanet(" in cosmos and '"far"' in cosmos
+def test_space_has_twinkle_dust_hazy_far_and_sharp_near_planets_in_lanes():
+    cosmos, art = _read("cosmos.js"), _read("cosmos_art.js")
+    assert "dustTile(" in cosmos and '"far"' in cosmos and '"near"' in cosmos
+    assert "hd: d > 0.6" in cosmos and "haze: 0.5 * (1 - d)" in cosmos  # profundidad: cerca nítido, lejos brumoso
+    assert "NEAR_RES" not in art and "rimLight(" in art                 # sin desenfoque horneado
+    assert "laneFree(" in cosmos and "this.lanes.delete(lane)" in cosmos  # carriles: nunca se cruzan
+    assert "Math.min(W, H) * 0.1" in cosmos and "depthPlanet(d, 14, 48" in cosmos   # sin planetas gigantes
     assert cosmos.count("opacity: 0.") >= 2 and 'scale: "1.06"' in cosmos   # titileo y respiración
     assert "filter" not in cosmos                                        # desenfoque horneado, no por cuadro
 
@@ -110,11 +115,17 @@ def test_space_has_twinkle_dust_far_and_blurred_near_planets():
 def test_account_forms_are_centered_with_their_own_entrances():
     css, js = _read("menu_forms.css"), _read("menu_transitions.js")
     assert re.search(r"#view-register, #view-login \{[^}]*align-content: center", css)
-    for cls in ("enter-nova", "enter-scan", "enter-fade"):
-        assert f".panel.{cls}" in css and cls in js
-    durations = [float(x) for x in re.findall(r"ms: (\d+)", js)]
-    assert durations and all(350 <= d <= 550 for d in durations)
-    assert "Cosmos.warp(" in js and "Burst.nova(" in js and "Burst.pulse(" in js
+    assert ".panel.enter-fade" in css and "enter-fade" in js           # «reducir movimiento»
+    assert "BtnFX.reveal(panel)" in js and "BtnFX.burst(b)" in js
+    for heavy in ("Burst.nova(", "Cosmos.warp(", "Burst.pulse("):        # efectos grandes retirados
+        assert heavy not in js
+
+
+def test_account_button_effects_are_subtle_and_never_clipped():
+    css, fx, html = _read("menu_hud.css"), _read("button_fx.js"), _read("index.html")
+    assert re.search(r"#fx-burst \{[^}]*position: fixed; inset: 0;[^}]*pointer-events: none; overflow: visible", css)
+    assert 'id="fx-burst"' in html and "duration: 280" in fx and "ms: 240" in fx
+    assert "grow = e * 10" in fx and "spark(" not in fx                 # realce fino, sin partículas
 
 
 @pytest.mark.parametrize("name", ["menu_transitions.js", "menu_forms.css", "cosmos.js", "cosmos_art.js"])

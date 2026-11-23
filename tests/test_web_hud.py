@@ -74,7 +74,9 @@ def test_dice_land_on_the_server_value():
 
 def test_board_leaves_room_for_both_side_zones():
     css = _read("cosmic.css")
-    assert re.search(r"--bw: min\(calc\(100vh \* \.8753\), calc\(100vw - 2 \* \(var\(--side\) \+ 16px\)\)\)", css)
+    # Las alas llegan a .6512·bw del centro: a cada lado quedan ≥ 220 px de panel + 16 px de aire
+    assert "calc((100vw - 2 * (12px + 16px + 220px)) / 1.3024)" in css
+    assert "--side: min(328px, calc(50vw - var(--bw) * .6512 - 20px))" in css
     hud = _read("game_hud.css")
     assert re.search(r"\.hud-left, \.hud-right \{[^}]*width: calc\(var\(--side\) - 8px\)", hud)
 
@@ -101,7 +103,7 @@ def test_live_events_sit_bottom_right_and_chat_alone_bottom_left():
     assert 'id="event-log"' not in left and 'id="btn-chat"' in left
     assert right.index('id="card-ia"') < right.index('id="event-log"')    # debajo del recomendador
     css = _read("game_hud.css")
-    assert re.search(r"\.hud-right \.feed \{[^}]*margin-top: auto[^}]*var\(--bw\) \* \.6512", css)
+    assert re.search(r"\.hud-right \.feed \{[^}]*margin-top: auto[^}]*width: calc\(var\(--side\) - 8px\)", css)
 
 
 def test_destruction_alarm_is_thin_and_breathes_slowly():
@@ -124,7 +126,8 @@ def test_settings_offers_leave_and_how_to_play():
 
 
 def test_how_to_play_covers_the_real_rules_without_emojis():
-    howto = _read("howto.js")
+    assert "RULES.map" in _read("howto.js")      # misma fuente que «Instrucciones»
+    howto = _read("rules_data.js")
     for text in ("4 fichas", "nave de escape", "3 intentos", "1-1 o 6-6", "máximo 2", "Espacio",
                  "tres pares seguidos", "coronas", "1:30", "SEGURO", "SALIDA", "su Cárcel", "un solo dado",
                  "pasillo de color", "cuenta exacta", "Recomendador IA", "Berkeley", "Chat", "Fases de destrucción"):
@@ -132,6 +135,7 @@ def test_how_to_play_covers_the_real_rules_without_emojis():
     assert "penaliz" not in howto.lower()          # tres pares es un premio, no un castigo
     assert not EMOJI.findall(howto)
     html = _read("index.html")
+    assert html.index("/static/rules_data.js") < html.index("/static/howto.js")
     assert html.index("/static/hud_markup.js") < html.index("/static/howto.js") < html.index("/static/menu_icons.js")
 
 

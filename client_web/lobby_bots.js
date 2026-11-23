@@ -1,5 +1,6 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-// client_web/lobby_bots.js – Pre-sala de «Jugar con Bots»: añadir de 1 a 3 Bots (color libre + dificultad).
+// client_web/lobby_bots.js – Pre-sala de «Jugar con Bots» y de salas privadas (solo el creador):
+// añadir de 1 a 3 Bots (color libre + dificultad).
 // El servidor crea cada Bot como un cliente TCP propio (BOT_ADD / BOT_REMOVE).
 "use strict";
 
@@ -11,13 +12,17 @@ const Bots = {
   // aunque el cursor no se haya movido (Safari/Firefox), p. ej. al añadir 2 Bots seguidos.
   button(off, text) {
     UI.setOff($("btn-bot-add"), off);
-    $("btn-bot-add").textContent = text || "🤖 Añadir";
+    $("btn-bot-add").innerHTML = text ? esc(text) : `${Icons.svg("bot")}<span>Añadir</span>`;
+  },
+  /** «Jugar con Bots»: el jugador; sala privada: solo su creador (el servidor lo valida). */
+  canManage(room) {
+    return !!(room && room.bots_allowed) && (room.kind !== "private" || room.host === S.myUser);
   },
   render(st) {
     Bots.busy = false; clearTimeout(Bots.timer);
     const free = (st.slots || []).filter(s => !s.username).map(s => s.color);
     Bots.full = (st.bots || 0) >= (st.max_bots || 3) || !free.length;
-    $("bot-box").hidden = !(S.room && S.room.bots_allowed) || !!st.started;   // solo «Jugar con Bots»
+    $("bot-box").hidden = !Bots.canManage(st.room || S.room) || !!st.started;
     $("bot-count").textContent = `(${st.bots || 0}/${st.max_bots || 3})`;
     const sel = $("bot-color"), keep = sel.value;
     sel.innerHTML = free.map(c => `<option value="${c}">${COLOR_ES[c]}</option>`).join("");

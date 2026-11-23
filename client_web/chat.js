@@ -8,7 +8,7 @@
 // Panel de chat de la pre-sala (solo salas públicas: ver Rooms.renderRoom)
 document.getElementById("view-room").insertAdjacentHTML("beforeend", `
   <aside id="room-chat" class="panel room-chat" hidden>
-    <div class="card-label">💬 Chat de la sala</div>
+    <div class="card-label ico-label"><span data-icon="chat"></span>Chat de la sala</div>
     <ul id="room-chat-log" class="chat-log" aria-live="polite"></ul>
     <form id="room-chat-form" class="chat-form" autocomplete="off">
       <input id="room-chat-input" maxlength="200" placeholder="Escríbele a los jugadores…" aria-label="Mensaje de chat de la sala">

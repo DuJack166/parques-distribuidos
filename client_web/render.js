@@ -66,36 +66,29 @@ function forwardSign(pos, o) {
 }
 
 function drawToken(c, x, y, r, col, label, opts = {}) {
-  c.save();
+  // Sprite pintado una vez (token_art.js) a un radio redondeado; los saltos solo lo escalan.
+  // Con `opts.base` (radio de la ficha quieta) el salto no pide sprites nuevos a mitad de vuelo.
+  const rq = Math.max(8, Math.round(opts.base || r)), spr = TokenArt.sprite(col, label, rq), h = spr.half * r / rq;
   if (opts.alpha !== undefined) c.globalAlpha = opts.alpha;
-  c.shadowColor = "rgba(0,0,0,.4)"; c.shadowBlur = 5; c.shadowOffsetY = 2;
-  const g = c.createRadialGradient(x - r / 3, y - r / 3, r / 6, x, y, r);
-  g.addColorStop(0, "#fff"); g.addColorStop(0.25, COLORS[col]); g.addColorStop(1, shade(COLORS[col]));
-  c.beginPath(); c.arc(x, y, r, 0, Math.PI * 2); c.fillStyle = g; c.fill();
-  c.shadowColor = "transparent";
-  c.lineWidth = 2.5; c.strokeStyle = "#fff"; c.stroke();
-  c.lineWidth = 1.2; c.strokeStyle = "rgba(0,0,0,.6)"; c.stroke();
+  c.drawImage(spr, x - h, y - h, h * 2, h * 2);
   if (opts.ring) {
     c.beginPath(); c.arc(x, y, r + 7, 0, Math.PI * 2);
-    c.lineWidth = 4; c.strokeStyle = opts.ring; c.setLineDash(opts.dash || []); c.stroke();
+    c.lineWidth = 4; c.strokeStyle = opts.ring; c.setLineDash(opts.dash || []); c.stroke(); c.setLineDash([]);
   }
-  c.fillStyle = col === "yellow" ? "#222" : "#fff";
-  c.font = `800 ${Math.round(r * 0.9)}px Inter, Arial`; c.textAlign = "center"; c.textBaseline = "middle";
-  c.fillText(label, x, y + 1);
-  c.restore();
-}
-
-function shade(hex) {
-  const n = parseInt(hex.slice(1), 16);
-  const f = v => Math.max(0, Math.round(v * 0.55));
-  return `rgb(${f(n >> 16)},${f((n >> 8) & 255)},${f(n & 255)})`;
+  c.globalAlpha = 1;
 }
 
 /** Destinos jugables para una ficha propia (vacío si no es mi turno). */
+let destMemo = null;                              // destinos calculados una vez por cuadro
 function myDests(idx) {
-  if (!S.isMyTurn() || S.pendingCrown || S.locked === idx) return [];   // la que capturó se queda
-  const pos = (S.positions[S.myColor] || [])[idx];
-  return legalDestsFor(S.myColor, pos, S.remaining);
+  if (destMemo && destMemo.has(idx)) return destMemo.get(idx);
+  let out = [];
+  if (S.isMyTurn() && !S.pendingCrown && S.locked !== idx) {   // la que capturó se queda
+    const pos = (S.positions[S.myColor] || [])[idx];
+    out = legalDestsFor(S.myColor, pos, S.remaining);
+  }
+  if (destMemo) destMemo.set(idx, out);
+  return out;
 }
 
 /** Ruta sugerida por el recomendador: flecha punteada ficha → destino. */
@@ -112,17 +105,29 @@ function drawRecommended(c, toks) {
   c.restore();
 }
 
+let lastSig = "";
+const layoutMemo = {src: null, toks: []};
 function drawBoard() {
   requestAnimationFrame(drawBoard);
-  if (gameEl.hidden) return;                     // fuera de la partida no se dibuja nada
+  if (gameEl.hidden) { lastSig = ""; return; }   // fuera de la partida no se dibuja nada
   const c = ctx2d, now = performance.now(), t = now / 400;
-  c.clearRect(0, 0, BOARD_W, BOARD_H);
-  let toks = layoutTokens(S.positions);
+  if (layoutMemo.src !== S.positions) { layoutMemo.src = S.positions; layoutMemo.toks = layoutTokens(S.positions); }
+  let toks = layoutMemo.toks;                    // S.positions se reemplaza en cada mensaje del servidor
   if (typeof TokenAnim !== "undefined") toks = TokenAnim.frame(toks, now);   // token_anim.js
+  // Solo se repinta si algo cambió: sin pulsos visibles (mi turno con jugadas, selección,
+  // arrastre) y con las fichas quietas, el canvas no se toca (ahorra GPU en cada cuadro).
+  const live = !!drag || MoveClick.sel !== null || (S.isMyTurn() && (S.pendingCrown || S.remaining.length > 0));
+  const sig = live ? "" : toks.map(k => `${k.x | 0},${k.y | 0},${k.r * 10 | 0},${k.a ?? 1}`).join(";")
+    + `|${hoverTok}|${App.lastRec ? App.lastRec.seq : ""}|${S.currentTurn}`;
+  if (!live && sig === lastSig) return;
+  lastSig = sig;
+  destMemo = new Map();
+  c.clearRect(0, 0, BOARD_W, BOARD_H);
 
-  // Destinos válidos de la ficha arrastrada / señalada
-  const focus = drag ? drag.idx : hoverTok;
-  if (focus !== null && focus !== undefined) {
+  // Destinos válidos: ficha seleccionada (modo clic) o arrastrada / señalada (modo arrastrar)
+  const picked = !drag && MoveClick.on() && MoveClick.drawDests(c, now);
+  const focus = drag ? drag.idx : MoveClick.on() ? null : hoverTok;
+  if (!picked && focus !== null && focus !== undefined) {
     for (const {dest, dv} of myDests(focus)) {
       const [x, y, o] = cellOf(S.myColor, dest, 0);
       c.beginPath(); c.arc(x, y, (o === "c" ? 16 : 22) + 2 * Math.sin(t * 2), 0, Math.PI * 2);
@@ -142,10 +147,12 @@ function drawBoard() {
       ring = `rgba(255,255,255,${0.55 + 0.45 * Math.sin(t * 2)})`;
     }
     if (tk.a !== undefined && tk.a <= 0) continue;
-    drawToken(c, tk.x, tk.y, tk.r, tk.col, tk.idx + 1, {ring, dash, alpha: tk.a});
+    drawToken(c, tk.x, tk.y, tk.r, tk.col, tk.idx + 1, {ring, dash, alpha: tk.a, base: tk.r0});
+    MoveClick.ring(c, tk, now);
   }
   if (drag && drag.mx !== undefined)
     drawToken(c, drag.mx, drag.my, 26, S.myColor, drag.idx + 1, {ring: "#16a34a"});
+  destMemo = null;
 }
 
 // ── Interacción (Pointer Events: ratón y táctil) ────────────────────
@@ -173,12 +180,12 @@ function initBoardInput() {
   canvasEl.addEventListener("pointerdown", e => {
     const [mx, my] = toBoard(e);
     const tk = tokenAt(mx, my);
-    if (!tk) return;
     if (S.pendingCrown) {                       // premio de 3 pares
-      if (S.crownable.includes(tk.idx)) App.crown(tk.idx);
+      if (tk && S.crownable.includes(tk.idx)) App.crown(tk.idx);
       return;
     }
-    if (!myDests(tk.idx).length) return;
+    if (MoveClick.on()) return MoveClick.down(mx, my, tk);   // modo Clic / Toque (move_click.js)
+    if (!tk || !myDests(tk.idx).length) return;
     drag = {idx: tk.idx, origin: S.positions[S.myColor][tk.idx], mx, my, mx0: mx, my0: my};
     canvasEl.setPointerCapture(e.pointerId);
     canvasEl.classList.add("dragging");
@@ -188,8 +195,9 @@ function initBoardInput() {
     if (drag) { drag.mx = mx; drag.my = my; return; }
     const tk = tokenAt(mx, my);
     hoverTok = tk ? tk.idx : null;
-    canvasEl.style.cursor = tk && (myDests(tk.idx).length ||
-      (S.pendingCrown && S.crownable.includes(tk.idx))) ? "grab" : "default";
+    const can = tk && (myDests(tk.idx).length || (S.pendingCrown && S.crownable.includes(tk.idx)));
+    canvasEl.style.cursor = MoveClick.on() ? (can || MoveClick.hitDest(mx, my) ? "pointer" : "default")
+      : can ? "grab" : "default";
   });
   const finish = e => {
     if (!drag) return;

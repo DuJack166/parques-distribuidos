@@ -43,3 +43,16 @@
 .howto-card b { color: #fff; }
 @media (max-width: 700px) { .howto-grid { grid-template-columns: 1fr; } }
 @media (prefers-reduced-motion: reduce) { .set-panel:not([hidden]) { animation: none; } #settings-modal .modal-card { transition: none; } }
+
+/* Audio: sliders holográficos (relleno = --val) y botones de silencio */
+.audio-mod .slider { display: grid; grid-template-columns: 72px 1fr 44px; align-items: center; gap: 12px; padding: 6px 0; font-size: 14px; }
+.audio-mod output { font: 600 12px ui-monospace, Menlo, monospace; color: #a5f3fc; text-align: right; }
+.audio-mod input[type="range"] { --val: 60%; appearance: none; -webkit-appearance: none; height: 6px; border-radius: 3px; cursor: pointer;
+  background: linear-gradient(90deg, #67e8f9, #8b5cf6) 0 0 / var(--val) 100% no-repeat, rgba(148, 163, 184, .22); }
+.audio-mod input[type="range"]::-webkit-slider-thumb { -webkit-appearance: none; width: 16px; height: 16px; border-radius: 50%;
+  background: #e0faff; box-shadow: 0 0 0 3px rgba(103, 232, 249, .3), 0 0 10px #22d3ee; }
+.audio-mod input[type="range"]::-moz-range-thumb { width: 16px; height: 16px; border: 0; border-radius: 50%;
+  background: #e0faff; box-shadow: 0 0 0 3px rgba(103, 232, 249, .3), 0 0 10px #22d3ee; }
+.audio-mod input[type="range"]:focus-visible { outline: 2px solid var(--cyan); outline-offset: 4px; }
+#btn-mute.muted [data-icon], #btn-mute.muted .ico, .chip-mute.muted .ico { color: #fb7185; }
+.chip-mute { padding: 8px 10px; } .chip-mute .ico { color: var(--cyan); width: 17px; height: 17px; }

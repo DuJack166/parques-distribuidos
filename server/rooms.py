@@ -43,7 +43,7 @@ class RoomsMixin:
                   code: str | None = None) -> GameRoom:
         room = GameRoom(room_id, kind, name, code, stats=self.stats,
                         llm=self.llm, port=self.port,
-                        allow_bots=kind == "bots", on_change=self._room_changed)
+                        allow_bots=kind in ("bots", "private"), on_change=self._room_changed)
         with self._lock:
             self.rooms[room_id] = room
         return room

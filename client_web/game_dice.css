@@ -8,7 +8,8 @@
 .dice-head { justify-content: space-between; width: 100%; }
 .dice-head > span { display: inline-flex; align-items: center; gap: 6px; }
 .hud .dice-row { display: flex; justify-content: center; gap: 34px; height: 112px; align-items: center; margin: 0; }
-.die3d { --d: 64px; position: relative; width: var(--d); height: var(--d); perspective: 520px;
+.die3d { --d: 64px; position: relative; width: var(--d); height: var(--d); perspective: 520px; contain: layout;
+  will-change: transform;
   animation: zero-g 6s ease-in-out var(--float-delay, 0s) infinite; }
 @keyframes zero-g { 0%, 100% { transform: translate3d(0, 0, 0) rotate(-3deg); } 50% { transform: translate3d(0, -8px, 0) rotate(3deg); } }
 .die3d::before { content: ""; position: absolute; inset: -38%; border-radius: 50%; pointer-events: none; opacity: .55;
@@ -16,7 +17,7 @@
   transition: opacity .3s; }
 .die3d.rolling::before { opacity: 1; }
 .die3d .tilt { position: absolute; inset: 0; transform-style: preserve-3d; transform: rotateX(-15deg) rotateY(20deg); }
-.die3d .cube { position: absolute; inset: 0; transform-style: preserve-3d; }
+.die3d .cube { position: absolute; inset: 0; transform-style: preserve-3d; will-change: transform; }
 .die3d .face { position: absolute; inset: 0; display: grid; grid-template: repeat(3, 1fr) / repeat(3, 1fr); gap: 3px;
   padding: 11px; border-radius: 12px; backface-visibility: hidden;
   background: radial-gradient(circle at 28% 22%, rgba(150, 170, 255, .38), transparent 55%),
@@ -44,6 +45,8 @@
   transition: transform .5s var(--spring), opacity .25s, filter .25s; }
 .roll-btn [data-icon] { font-size: 20px; color: #a5f3fc; }
 .roll-btn kbd { letter-spacing: 0; text-transform: none; }
+.hud-right { container-type: inline-size; }
+@container (max-width: 270px) { .roll-btn { gap: 8px; padding: 14px 10px; } .roll-btn kbd { display: none; } }
 .roll-btn::after { content: ""; position: absolute; inset: 0; pointer-events: none; transform: translateX(-120%);
   background: linear-gradient(105deg, transparent 35%, rgba(255, 255, 255, .28) 50%, transparent 65%); }
 .roll-btn:not(.off):hover::after { animation: sweep-x 1.4s cubic-bezier(.4, 0, .2, 1) infinite; }
@@ -99,7 +102,6 @@
   #board-col { position: relative; inset: auto; height: calc(var(--bw) * 1.1424); padding: calc(var(--bw) * .0875) 0 0; align-items: flex-start; }
   #panel.hud { position: static; display: grid; gap: 16px; padding: 0 16px 40px; pointer-events: auto; }
   .hud-top { position: fixed; top: 8px; left: 12px; right: 12px; z-index: 6; }
-  .hud-plate { display: none; }
   .hud-left, .hud-right { position: static; width: auto; }
   .hud-right .feed { width: auto; align-self: stretch; }
   .chat-panel { width: min(360px, calc(100vw - 32px)); }

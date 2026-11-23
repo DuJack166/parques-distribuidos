@@ -10,10 +10,8 @@ document.getElementById("game").insertAdjacentHTML("beforeend", `
   <aside id="panel" class="hud">
     <header class="hud-top">
       <button id="btn-stats" class="hud-pill" type="button"><span data-icon="stats"></span><span class="pill-txt">Estadísticas</span></button>
-      <div class="hud-plate" aria-hidden="true"><span class="t-metal">PARQUÉS</span> <span class="t-neon">CÓSMICO</span></div>
       <div class="hud-top-r">
         <button id="btn-settings" class="hud-pill round" type="button" aria-label="Configuración"><span data-icon="gear"></span></button>
-        <button id="btn-leave-game" class="hud-pill exit" type="button"><span data-icon="logout"></span><span class="pill-txt">Salir de la partida</span></button>
       </div>
     </header>
 
@@ -77,6 +75,14 @@ document.body.insertAdjacentHTML("beforeend", `
         <button class="set-tab" role="tab" aria-selected="false" aria-controls="set-panel-howto" data-tab="howto" type="button"><span data-icon="book"></span>Cómo jugar</button>
       </nav>
       <div id="set-panel-main" class="set-panel" role="tabpanel">
+      <section class="set-group audio-mod"><h4><span data-icon="speaker"></span>Audio</h4>
+        <label class="slider"><span>Música</span><input id="vol-music" data-audio="music" type="range" min="0" max="100" step="1" value="60"><output id="vol-music-out">60%</output></label>
+        <label class="slider"><span>Efectos</span><input id="vol-sfx" data-audio="sfx" type="range" min="0" max="100" step="1" value="80"><output id="vol-sfx-out">80%</output></label>
+        <label class="toggle"><input id="set-mute" data-audio="mute" type="checkbox"><span class="sw"></span>Silenciar todo</label>
+      </section>
+      <section class="set-group"><h4><span data-icon="tap"></span>Movimiento de fichas</h4>
+        <div data-move-slot="move-seg-game"></div>
+      </section>
       <section class="set-group"><h4>Juego y efectos</h4>
         <label class="toggle"><input id="set-bg" type="checkbox" checked><span class="sw"></span>Animaciones del fondo espacial</label>
         <label class="toggle"><input id="set-ia" type="checkbox" checked><span class="sw"></span>Mostrar el Recomendador IA en mi turno</label>
