@@ -57,6 +57,21 @@ class TestGatewayConfig:
         from server.web_gateway import app
         assert any(getattr(r, "path", None) == "/health" for r in app.routes)
 
+    def test_health_reports_ai_without_key(self, monkeypatch):
+        """/health dice si hay IA generativa, sin exponer nunca la clave."""
+        from fastapi.testclient import TestClient
+        from server.web_gateway import app
+        monkeypatch.setenv("AI_PROVIDER", "auto")
+        monkeypatch.setenv("GEMINI_API_KEY", "clave-secreta-de-prueba")
+        monkeypatch.delenv("AI_MODEL", raising=False)
+        resp = TestClient(app).get("/health")
+        assert resp.json()["ai"] == {"enabled": True, "provider": "gemini",
+                                     "model": "gemini-3.5-flash-lite"}
+        assert "clave-secreta-de-prueba" not in resp.text
+        monkeypatch.delenv("GEMINI_API_KEY")
+        monkeypatch.delenv("OPENAI_API_KEY", raising=False)
+        assert TestClient(app).get("/health").json()["ai"]["enabled"] is False
+
     def test_tcp_host_from_env(self, monkeypatch):
         import importlib
         import server.web_gateway as gw

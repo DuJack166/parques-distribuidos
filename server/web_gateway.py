@@ -25,6 +25,8 @@ from fastapi import FastAPI, WebSocket
 from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
+from server.llm.config import load_config
+
 _TCP_HOST = os.getenv("TCP_HOST", "127.0.0.1")
 _TCP_PORT = int(os.getenv("TCP_PORT", "65432"))
 _BUF = 4096
@@ -61,10 +63,17 @@ async def index():
 
 @app.get("/health")
 async def health():
-    """Health check (Docker / balanceador de AWS): ¿hay servidor TCP?"""
+    """Health check (Docker / balanceador de AWS): ¿hay servidor TCP?
+
+    ``ai`` dice si el contenedor tiene la clave de la IA generativa
+    (proveedor y modelo; nunca la clave).
+    """
     ok = await _tcp_alive()
+    cfg = load_config()
+    ai = {"enabled": cfg.enabled, "provider": cfg.provider, "model": cfg.model}
     return JSONResponse({"status": "ok" if ok else "degraded",
-                         "tcp": f"{_TCP_HOST}:{_TCP_PORT}", "tcp_up": ok},
+                         "tcp": f"{_TCP_HOST}:{_TCP_PORT}", "tcp_up": ok,
+                         "ai": ai},
                         status_code=200 if ok else 503)
 
 

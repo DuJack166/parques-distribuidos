@@ -16,6 +16,7 @@ RUN pip install --no-cache-dir -r requirements-server.txt
 COPY server/ server/
 COPY client_web/ client_web/
 COPY start_cloud.py .
+COPY tools/check_gemini.py tools/
 
 RUN useradd --create-home --uid 10001 parques \
     && mkdir -p /data && chown parques:parques /data

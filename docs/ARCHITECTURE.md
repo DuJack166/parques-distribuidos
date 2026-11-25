@@ -33,6 +33,126 @@ Flujo del usuario: `Portada → Registro / Inicio de sesión → Menú → Jugar
 
 Fases de la partida en cada sala: `LOBBY → SYNC (Berkeley) → TIRO_INICIAL → JUEGO → LOBBY`.
 
+## Diagrama de arquitectura (Nota 3)
+
+```mermaid
+flowchart LR
+  subgraph Clientes
+    B1[Navegador jugador 1]
+    B2[Navegador jugador 2..4]
+  end
+  subgraph Nube["Render (contenedor Docker)"]
+    GW["web_gateway.py<br/>FastAPI · WebSocket /ws<br/>1 socket TCP por pestaña"]
+    subgraph TCP["server/main.py · ParquesServer (socket TCP + 1 hilo por cliente)"]
+      ROOMS[Directorio de salas<br/>10 públicas · privadas · Bots]
+      ROOM["GameRoom (una por sala)"]
+      TM["TurnManager<br/>Semaphore(1) + Lock"]
+      BE["BoardEngine<br/>reglas del tablero"]
+      AI["server/ai<br/>Expecti-Maxⁿ · recomendador"]
+      LLM["LLMService<br/>asyncio en hilo propio"]
+      BOTS["BotClient<br/>(cliente TCP real, 1 hilo)"]
+    end
+  end
+  DB[(PostgreSQL Neon<br/>o SQLite)]
+  NTP[[NTP time.aws.com /<br/>pool.ntp.org / worldtimeapi]]
+  GEM[[Gemini / OpenAI<br/>opcional]]
+
+  B1 & B2 -- JSON por WebSocket --> GW
+  GW -- líneas JSON por TCP --> ROOMS
+  BOTS -- mismo protocolo TCP --> ROOMS
+  ROOMS --> ROOM
+  ROOM --> TM & BE & AI
+  ROOM -- consejo --> LLM
+  LLM -- HTTPS --> GEM
+  ROOM -- Berkeley --> NTP
+  ROOM -- cuentas e historial --> DB
+```
+
+## Diagrama de clases (Nota 3)
+
+```mermaid
+classDiagram
+  class ParquesServer {
+    +stats: StatsDB
+    +llm: LLMService
+    +sessions: list
+    +serve()
+  }
+  class GameRoom {
+    +room_id, kind, code, host
+    +engine: BoardEngine
+    +turns: TurnManager
+    +phase: LOBBY|SYNC|TIRO_INICIAL|JUEGO
+  }
+  class BoardEngine {
+    +add_player(color)
+    +register_dice_roll(color, dice)
+    +release_from_jail(color, dice)
+    +move_token(color, idx, origin, dest, value)
+    +crown_token(color, idx)
+    +has_won(color)
+  }
+  class TurnManager {
+    -_semaphore: Semaphore(1)
+    -_lock: Lock
+    +set_turn_order(dice_results)
+    +try_acquire_turn(color)
+    +release_turn(color)
+    +advance_turn()
+  }
+  class BotManager {
+    +add(color, difficulty)
+    +redeem(ticket, user, color)
+    +remove(color)
+  }
+  class BotSocket { <<Thread>> }
+  class BotClient
+  class NormalPolicy { +choose(state, color, dice) }
+  class HardPolicy { +choose(state, color, dice) }
+  class LLMService {
+    +config: LLMConfig
+    +request(system, prompt, on_done)
+    +status()
+  }
+  class GeminiProvider { +generate(system, prompt, max_tokens) }
+  class OpenAIProvider { +generate(system, prompt, max_tokens) }
+  class StatsDB {
+    +register_user(name, hash)
+    +save_match(winner, players)
+    +top_winners(limit)
+    +player_stats(name)
+  }
+  class LobbyMixin
+  class InitialRollMixin
+  class GameSetupMixin
+  class GameFlowMixin
+  class AccountsMixin
+  class RoomsMixin
+  class StatsMixin
+
+  AccountsMixin <|-- ParquesServer
+  RoomsMixin <|-- ParquesServer
+  StatsMixin <|-- ParquesServer
+  LobbyMixin <|-- GameRoom
+  InitialRollMixin <|-- GameRoom
+  GameSetupMixin <|-- GameRoom
+  GameFlowMixin <|-- GameRoom
+  BotSocket <|-- BotClient
+  ParquesServer "1" o-- "*" GameRoom : salas
+  ParquesServer --> StatsDB
+  ParquesServer --> LLMService
+  GameRoom *-- BoardEngine
+  GameRoom *-- TurnManager
+  GameRoom *-- BotManager
+  BotManager --> "0..3" BotClient : lanza
+  BotClient ..> NormalPolicy
+  BotClient ..> HardPolicy
+  LLMService --> GeminiProvider
+  LLMService --> OpenAIProvider
+```
+
+Funciones de módulo (sin clase): `sync_berkeley.get_master_time` / `calculate_offsets` (Berkeley) y `win_model.win_probability` (probabilidad de victoria).
+
 ## Despliegue
 
 Variables de entorno (ver `.env.example`):
@@ -59,3 +179,10 @@ Berkeley consulta NTP `time.aws.com` por UDP/123. Si la plataforma bloquea UDP, 
 - **Medición (`tools/bot_tournament.py`):** Difícil gana ~75 % a Normal en 2 jugadores y ~50 % contra 3 Normales (azar: 25 %). La búsqueda profunda aporta poco sobre la evaluación exacta inmediata (63–57 en 120 partidas): la fuerza viene de las probabilidades exactas.
 - **Limitaciones:** sin barreras (el motor no las tiene); horizonte de una ronda; el efecto de cada rival se suma de forma independiente; el re-tiro por pares se aproxima.
 - **IA generativa:** `AI_PROVIDER` (`auto`), `GEMINI_API_KEY` / `OPENAI_API_KEY`, `AI_MODEL`. Sin clave o ante error se usa el consejo del motor.
+
+## Uso de IA y referencias (Nota 4)
+- **Herramientas:** Antigravity y Claude Code (modelos Claude de Anthropic) como asistentes de programación. Cada archivo generado o editado con ellas lleva una cabecera `Archivo generado con asistencia de IA … – Trazabilidad académica`.
+- **En qué se usó:** integración del back (servidor TCP, salas, motor) con el front web (gateway WebSocket, HUD, animaciones), motor de los Bots y del recomendador (`server/ai/`), pruebas automáticas (`tests/`) y esta documentación (incluidos los diagramas).
+- **Cómo se verificó:** metodología SDD + IDD + TDD (`AGENTS.md`): toda regla está en `docs/SPEC.md`, todo mensaje en `docs/PROTOCOL.md` y cada módulo tiene sus pruebas (`pytest`).
+- **IA dentro del juego:** Gemini (`google-genai`, Interactions API) u OpenAI (Responses API) solo **reescriben** el consejo del recomendador; la jugada y las cifras las calcula el motor determinista. Se comprueba con `python tools/check_gemini.py` (llamada real) o en `GET /health` (campo `ai`), y en la partida el consejo muestra «Redactado por Gemini».
+- **Reglas del juego:** [Parqués – Wikipedia](https://es.wikipedia.org/wiki/Parqu%C3%A9s), referencia del enunciado.
