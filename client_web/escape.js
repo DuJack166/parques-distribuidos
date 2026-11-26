@@ -4,6 +4,7 @@
 // cierran, el tablero se agrieta y se parte, la nodriza colapsa y la nave de
 // escape despega hacia la pantalla; luego aparece el ganador y se vuelve al menú
 // como siempre (mismo manejador GAME_OVER de app.js, solo que unos segundos después).
+// Si ganó porque los demás abandonaron, antes sus fichas huyen a la nave (victory_rush.js).
 "use strict";
 
 // Línea de tiempo (ms desde GAME_OVER)
@@ -28,6 +29,7 @@ const Escape = {
     $("cine").hidden = true; $("cine").className = "";
     $("panel").classList.remove("dimmed");
     TokenAnim.goalFadeAt = 0;
+    if (typeof Rush !== "undefined") Rush.reset();
   },
 
   play(p, done) {
@@ -113,6 +115,10 @@ const Escape = {
     S.positions = p.positions || S.positions;          // tablero final; nadie más puede jugar
     Object.assign(S, {playing: false, initialPhase: false, currentTurn: "", remaining: [],
       pendingCrown: false, crownable: [], turnDeadline: 0});
-    Escape.play(p, () => over(p));
+    const escape = () => Escape.play(p, () => over(p));
+    if (p.reason !== "abandono") return escape();
+    Escape.running = true;                              // los demás abandonaron: primero huyen sus fichas
+    $("panel").classList.add("dimmed");
+    Rush.run(p, escape);                                // victory_rush.js
   };
 })();
