@@ -161,3 +161,15 @@ def test_public_lobby_uses_ready_and_the_ship_arrives():
     assert "Nav.notice(\"Saliste de la sala\"" in ready              # aviso al ser sacado
     assert 'after("GAME_STARTED", () => { Ship.reset(); Ship.arrive(); });' in ship
     assert len(ready.splitlines()) < 250 and "asistencia de IA" in ready.splitlines()[0]
+
+
+def test_apply_button_survives_the_why_text_at_100_percent_zoom():
+    """Regresión: con el «¿Por qué?» de Gemini la tarjeta del Recomendador se
+    encogía en la columna (alto fijo) y recortaba «Aplicar jugada».  Ahora cede
+    primero el feed de eventos y el texto se desplaza por dentro; la fila del
+    botón nunca se encoge (verificado en Chrome a 1280×620 … 1920×1080)."""
+    from pathlib import Path
+    css = (Path(__file__).resolve().parent.parent / "client_web" / "game_hud.css").read_text("utf-8")
+    assert ".hud #card-ia .ia-head, .hud #card-ia .ia-row { flex-shrink: 0; }" in css
+    assert ".hud-right .feed { flex-shrink: 50; }" in css
+    assert "overflow-y: auto" in css.split(".hud #card-ia #rec-text, .hud #card-ia #rec-why")[1].split("}")[0]

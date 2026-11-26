@@ -112,3 +112,9 @@ def test_ping_gets_pong(hub):
     s = register(hub, "Ana")
     send(hub, s, "PING")
     assert msgs(s, "PONG")
+
+
+def test_two_minutes_to_come_back_by_default(monkeypatch):
+    from server.reconnect import grace_seconds
+    monkeypatch.delenv("RECONNECT_GRACE_S", raising=False)
+    assert grace_seconds() == 120

@@ -136,3 +136,18 @@
   background: linear-gradient(to top, #a5f3fc 0 2px, rgba(103, 232, 249, .2) 2px, transparent 40px);
   animation: laser .6s cubic-bezier(.2, .7, .2, 1) both; }
 body.hide-ia #card-ia { display: none !important; }
+/* Con el «¿Por qué?» la columna no alcanza (zoom 100 % en pantallas bajas): cede primero el feed de
+   eventos y, si aún falta, el «¿Por qué?» se desplaza por dentro; «Aplicar jugada» siempre se ve. */
+.hud-right > .lock, .hud-right > .hud-dice { flex-shrink: 0; }
+.hud-right .feed { flex-shrink: 50; }
+.hud #card-ia { display: flex; flex-direction: column; flex: 0 1 auto; min-height: 0; }
+.hud #card-ia[hidden] { display: none; }
+.hud #card-ia .ia-body { display: flex; flex-direction: column; min-height: 0; }
+.hud #card-ia.collapsed .ia-body { display: none; }
+.hud #card-ia .ia-head, .hud #card-ia .ia-row { flex-shrink: 0; }
+.hud #card-ia #rec-text, .hud #card-ia #rec-why { min-height: 2.6em; overflow-y: auto; overscroll-behavior: contain; }
+.hud #card-ia #rec-text { flex-shrink: .4; }   /* el consejo cede después que el «¿Por qué?» */
+@media (max-height: 780px) and (min-width: 1001px) {   /* pantallas bajas: más aire para el Recomendador */
+  .hud .dice-row { height: 88px; } .hud-dice .die3d { --d: 54px; }
+  .hud-right:has(#card-ia:not([hidden])) .feed { display: none; }   /* el historial sigue en su botón */
+}

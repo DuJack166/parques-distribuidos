@@ -101,7 +101,7 @@ html:has(#game:not([hidden])), body:has(#game:not([hidden])) { overscroll-behavi
   .hud #card-ia { grid-area: lock; z-index: 1; padding: 6px 8px 6px 12px; border-radius: 12px;
     background: linear-gradient(180deg, #0f1838, #080d22); }   /* opaco: tapa el aviso de turno */
   #card-ia .ia-head { display: none; }
-  #card-ia .ia-body, #card-ia.collapsed .ia-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+  .hud #card-ia .ia-body, .hud #card-ia.collapsed .ia-body { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
     gap: 2px 8px; margin: 0; }
   #card-ia .ia-row { display: contents; }
   #card-ia #rec-why, #card-ia #rec-risk, #card-ia #rec-source { display: none; }
@@ -111,7 +111,7 @@ html:has(#game:not([hidden])), body:has(#game:not([hidden])) { overscroll-behavi
   #card-ia.m-open { box-shadow: 0 -12px 40px rgba(0, 0, 0, .55), inset 0 0 0 1px rgba(125, 211, 252, .3); position: absolute; left: 8px; right: 8px; bottom: calc(100% + 4px); grid-area: auto;
     max-height: 60dvh; overflow-y: auto; padding: 12px 14px; }
   #card-ia.m-open .ia-head { display: flex; }
-  #card-ia.m-open .ia-body { display: block; margin-top: 8px; }
+  .hud #card-ia.m-open .ia-body { display: block; margin-top: 8px; }
   #card-ia.m-open .ia-row { display: flex; } #card-ia.m-open #rec-risk, #card-ia.m-open #rec-source { display: inline-flex; }
   #card-ia.m-open #rec-why:not([hidden]) { display: block; }
   #card-ia #rec-risk:empty { display: none !important; }

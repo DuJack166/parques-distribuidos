@@ -11,7 +11,7 @@ volver a iniciar sesión (con su token, automático en la pestaña) retoma
 la partida donde la dejó con ``GAME_RESUME``.
 
 * ``PLAYER_AWAY {username, color, seconds}`` / ``PLAYER_BACK`` avisan a la sala.
-* Si no vuelve en ``RECONNECT_GRACE_S`` (5 min por defecto) cuenta como
+* Si no vuelve en ``RECONNECT_GRACE_S`` (2 min por defecto) cuenta como
   abandono (``leave``): si queda un solo jugador, gana.
 * «Salir de la partida» (``ROOM_LEAVE``) y «Cerrar sesión» sí son abandono
   inmediato y no se puede volver.
@@ -30,7 +30,7 @@ from server.protocol import make_msg
 
 
 def grace_seconds() -> float:
-    return float(os.getenv("RECONNECT_GRACE_S", "300"))
+    return float(os.getenv("RECONNECT_GRACE_S", "120"))
 
 
 class ReconnectMixin:
