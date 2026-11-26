@@ -1,24 +1,35 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 // client_web/account.js – Cuenta: registro, inicio de sesión, sesión recordada y cierre.
 // La contraseña nunca se guarda en el navegador: tras validarla, el servidor entrega un
-// token aleatorio que queda en localStorage para cargar la cuenta sola al volver.
+// token aleatorio.  Si el jugador marca «Mantener la sesión iniciada en este PC» el token va a
+// localStorage (la cuenta carga sola al volver); si no, a sessionStorage: sobrevive a recargar
+// la pestaña, pero al cerrarla la sesión termina y la próxima visita empieza en la portada.
 // El servidor valida todo de nuevo (nombre único en la base de datos, mínimo 6 caracteres).
 "use strict";
 
 const Account = {
-  KEY: "parques.account.v2",
-  stored: null,                          // {username, token}
+  KEY: "parques.account.v3", OLD: "parques.account.v2",   // v2: sesiones guardadas sin preguntar
+  stored: null,                          // {username, token, remember}
+  remember: null,                        // casilla marcada en el último envío (null: inicio con token)
   name: {value: "", ok: false},          // último nombre comprobado en el servidor
   timer: null,
 
   load() {
     try {
-      const a = JSON.parse(localStorage.getItem(this.KEY) || "null");
+      localStorage.removeItem(this.OLD);   // antes se recordaba siempre: ahora se elige al entrar
+      const a = JSON.parse(localStorage.getItem(this.KEY) || sessionStorage.getItem(this.KEY) || "null");
       return a && a.username && a.token ? a : null;
     } catch (e) { return null; }
   },
-  store(a) { try { localStorage.setItem(this.KEY, JSON.stringify(a)); } catch (e) { /* modo privado */ } },
-  wipe() { this.stored = null; try { localStorage.removeItem(this.KEY); } catch (e) { /* modo privado */ } },
+  store(a) {
+    try {
+      this.drop();
+      if (a.remember) localStorage.setItem(this.KEY, JSON.stringify(a));   // este PC, hasta «Cerrar sesión»
+      else sessionStorage.setItem(this.KEY, JSON.stringify(a));            // solo esta pestaña
+    } catch (e) { /* modo privado */ }
+  },
+  drop() { try { localStorage.removeItem(this.KEY); sessionStorage.removeItem(this.KEY); } catch (e) { /* modo privado */ } },
+  wipe() { this.stored = null; this.drop(); },
 
   clean: s => s.trim().split(/\s+/).join(" "),
   hint(id, text, ok) {
@@ -68,7 +79,9 @@ const Account = {
       : p1 !== p2 ? "Las contraseñas no coinciden"
       : !Account.name.ok ? "Elige un nombre de usuario disponible" : "";
     $("reg-error").textContent = error;
-    if (!error) App.send("AUTH_REGISTER", {username: name, password: p1});
+    if (error) return;
+    Account.remember = $("reg-remember").checked;
+    App.send("AUTH_REGISTER", {username: name, password: p1});
   },
 
   // ── Inicio de sesión ────────────────────────────────────────────
@@ -79,14 +92,19 @@ const Account = {
     e.preventDefault();
     const name = Account.clean($("login-user").value), pass = $("login-pass").value;
     $("login-error").textContent = name && pass ? "" : "Escribe tu usuario y tu contraseña";
-    if (name && pass) App.send("AUTH_LOGIN", {username: name, password: pass});
+    if (!name || !pass) return;
+    Account.remember = $("login-remember").checked;
+    App.send("AUTH_LOGIN", {username: name, password: pass});
   },
 
   // ── Respuestas del servidor ─────────────────────────────────────
   onAuthOk(p) {
     S.authed = true; S.myUser = p.username;
-    this.stored = {username: p.username, token: p.token};
+    const remember = this.remember ?? !!(this.stored && this.stored.remember);   // con token: lo elegido antes
+    this.stored = {username: p.username, token: p.token, remember};
     this.store(this.stored);
+    this.remember = null;
+    $("reg-remember").checked = $("login-remember").checked = false;
     $("profile-name").textContent = p.username;
     for (const id of ["reg-user", "reg-pass", "reg-pass2", "login-user", "login-pass"]) $(id).value = "";
     Account.clearCode();   // el código de otra cuenta no queda escrito

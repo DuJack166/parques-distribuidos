@@ -32,6 +32,11 @@
   background: linear-gradient(120deg, rgba(124, 58, 237, .9), rgba(37, 99, 235, .8)); }
 .form .ghost { border-color: rgba(125, 211, 252, .25); }
 
+/* «Mantener la sesión iniciada en este PC»: el interruptor de Opciones, sin mayúsculas. */
+.form .toggle.remember { margin: 14px 0 0; padding: 4px 0; font-family: inherit; font-size: 13.5px; font-weight: 500;
+  letter-spacing: .2px; text-transform: none; color: #cbd5e1; }
+.form .toggle.remember + .hint { margin-top: 2px; }
+
 /* ── Entradas ─────────────────────────────────────────────────── */
 /* La entrada normal la hace button_fx.js (BtnFX.reveal); con «reducir movimiento», solo un fundido. */
 @keyframes laser { from { transform: translateY(-100%); opacity: 1; } 85% { opacity: 1; } to { transform: none; opacity: 0; } }

@@ -61,6 +61,8 @@
         <div class="pass"><input id="reg-pass2" type="password" maxlength="128" placeholder="Escríbela otra vez" autocomplete="new-password">
           <button type="button" class="eye" data-eye="reg-pass2" aria-label="Mostrar u ocultar la confirmación"><span data-icon="eye"></span></button></div>
         <p id="reg-pass2-hint" class="hint" aria-live="polite"></p>
+        <label class="toggle remember"><input id="reg-remember" type="checkbox"><span class="sw"></span>Mantener la sesión iniciada en este PC</label>
+        <p class="hint">Si no la marcas, la sesión se cierra al cerrar esta pestaña.</p>
         <p id="reg-error" class="err" role="alert"></p>
         <button id="btn-register" class="primary off" aria-disabled="true" type="submit">Registrarse</button>
         <button class="link" type="button" data-go="login">¿Ya tienes cuenta? Inicia sesión</button>
@@ -77,6 +79,8 @@
         <label for="login-pass">Contraseña</label>
         <div class="pass"><input id="login-pass" type="password" maxlength="128" placeholder="Tu contraseña" autocomplete="current-password">
           <button type="button" class="eye" data-eye="login-pass" aria-label="Mostrar u ocultar la contraseña"><span data-icon="eye"></span></button></div>
+        <label class="toggle remember"><input id="login-remember" type="checkbox"><span class="sw"></span>Mantener la sesión iniciada en este PC</label>
+        <p class="hint">Si no la marcas, la sesión se cierra al cerrar esta pestaña.</p>
         <p id="login-error" class="err" role="alert"></p>
         <button id="btn-login" class="primary off" aria-disabled="true" type="submit">Iniciar Sesión</button>
         <button class="link" type="button" data-go="register">¿No tienes cuenta? Regístrate</button>

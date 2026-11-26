@@ -45,7 +45,7 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | type | payload |
 |---|---|
 | `AUTH_CHECK_RESULT` | `{username, available, reason}` |
-| `AUTH_OK` | `{username, token, new_user, ai}`. `ai`: `{enabled, provider, model}` (nunca incluye claves). El cliente guarda `{username, token}` en `localStorage` (nunca la contraseña). Le sigue un `ROOMS_STATE`. Para un Bot: `{room, your_color, username, players, ai}`. |
+| `AUTH_OK` | `{username, token, new_user, ai}`. `ai`: `{enabled, provider, model}` (nunca incluye claves). El cliente guarda `{username, token}` (nunca la contraseña) en `localStorage` si el jugador marcó «Mantener la sesión iniciada en este PC», o en `sessionStorage` (solo esa pestaña) si no. Le sigue un `ROOMS_STATE`. Para un Bot: `{room, your_color, username, players, ai}`. |
 | `AUTH_FAIL` | `{reason, field?, token_invalid?}`. `field` ∈ `username, password` señala el campo con error (nombre repetido o inválido, contraseña corta o incorrecta; 5 fallos seguidos bloquean el nombre 60 s); `token_invalid: true` pide iniciar sesión de nuevo. |
 | `ROOMS_STATE` | `{rooms:[{id, name, kind, count, max, players:[username], started, phase}]}`. Las 10 salas públicas; se difunde a los usuarios que están en el menú cada vez que una cambia. |
 | `ROOM_JOINED` | `{room:{id, kind, name, code, bots_allowed, bot_vote, host}, your_color, username, players, ai}`. `bot_vote: true` en salas públicas (Bots por votación). `host`: creador de la sala (primer humano; si sale pasa al siguiente) — en las privadas es quien maneja los Bots. `kind` ∈ `public, private, bots`; `code` solo en salas privadas. |

@@ -5,11 +5,12 @@
 // (solo fuera de la partida), galaxias y planetas que bajan despacio.  Cada planeta o galaxia
 // reserva un carril vertical (todos bajan en línea recta): nunca se cruzan ni se tapan.
 // Todo se mueve con transform/opacity/scale (Web Animations → compositor): cero trabajo
-// por fotograma en el hilo principal.
+// por fotograma en el hilo principal.  En la portada, el agujero negro (menu_gravity.js)
+// consulta dónde va cada planeta (falling) y se queda con el que toca su disco (take).
 "use strict";
 
 const Cosmos = {
-  root: null, anims: new Set(), rate: 1, k: 0, timers: {}, reduced: false,
+  root: null, anims: new Set(), bodies: new Set(), rate: 1, k: 0, timers: {}, reduced: false,
   live: {main: 0, far: 0, near: 0}, CAP: {main: 3, far: 4, near: 1},
   lanes: new Set(), GAP: 28,     // carriles ocupados [x0, x1] y aire mínimo entre ellos (px)
   KINDS: ["terra", "galaxy", "gas", "mars", "nebula", "neptune", "ringedIce", "ice", "toxic", "rock", "violet", "lava"],
@@ -76,9 +77,9 @@ const Cosmos = {
       : this.FAR[Math.floor(rnd() * this.FAR.length)]), seed = 101 + (this.k += 3) * 37;
     // Profundidad d (0 = muy lejos, 1 = cerca): de ella salen tamaño, velocidad, opacidad y bruma,
     // así lo pequeño siempre va lento, tenue y brumoso (parallax coherente).
-    let el, w, speed, z = 2, body = 0, alpha = 1;    // body: diámetro visible (para el carril)
+    let el, w, speed, z = 2, body = 0, alpha = 1, pr = 0;   // body: diámetro visible (carril); pr: radio
     const depthPlanet = (d, Rmin, Rmax, vmin, vmax) => {
-      const R = Rmin + (Rmax - Rmin) * d;
+      const R = pr = Rmin + (Rmax - Rmin) * d;
       el = paintPlanet(kind, R, seed, scale, {hd: d > 0.6, haze: 0.5 * (1 - d) ** 1.3});
       w = el.width / scale; speed = vmin + (vmax - vmin) * d; alpha = 0.45 + 0.55 * d;
       body = (PLANETS[kind].ring ? 3.8 : 2.4) * R;
@@ -123,9 +124,26 @@ const Cosmos = {
     const ms = (H + h) / speed * 1000;
     const a = this.track(el.animate([{transform: from}, {transform: to}], {duration: ms, easing: "linear"}));
     a.currentTime = ms * at;
-    a.onfinish = () => { el.remove(); this.live[tier]--; this.anims.delete(a); this.lanes.delete(lane); };
+    const done = () => { el.remove(); this.live[tier]--; this.anims.delete(a); this.lanes.delete(lane); this.bodies.delete(el); };
+    a.onfinish = done;
+    if (pr) {                                         // planeta: el agujero negro puede atraparlo
+      el._fall = {a, done, x, w, h, H0: H, ms, rot, spin, alpha, pr, rgb: PLANETS[kind].glow.split(",").map(Number)};
+      this.bodies.add(el);
+    }
     if (this.paused) el.getAnimations().forEach(x => x.pause());
   },
+
+  /** Centro, velocidad y giro actuales de cada planeta que cae (para menu_gravity.js). */
+  *falling() {
+    for (const el of this.bodies) {
+      const f = el._fall, k = (f.a.currentTime || 0) / f.ms, y = -f.h + (f.H0 + f.h) * k;
+      yield {el, cx: f.x + f.w / 2, cy: y + f.h / 2, vy: (f.H0 + f.h) / f.ms * 1000 * this.rate, w: f.w, pr: f.pr,
+        a: (f.rot + f.spin * k) * Math.PI / 180, spin: f.spin / f.ms * 1000 * Math.PI / 180, alpha: f.alpha, rgb: f.rgb};
+    }
+  },
+
+  /** El agujero negro se quedó con este planeta: deja el cielo y libera su carril. */
+  take(el) { const f = el._fall; if (f) { f.a.cancel(); f.done(); } },
 
   /** ¿El carril centrado en `cx` con ancho `body` no toca ninguno ocupado? */
   laneFree(cx, body) {

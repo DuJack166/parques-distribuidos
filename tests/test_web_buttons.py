@@ -122,3 +122,17 @@ def test_welcome_and_instructions_cover_the_rules():
                                   "deck_art.js", "ship_fx.js", "ship.js", "escape.js"])
 def test_web_files_stay_under_250_lines(name):
     assert len(_read(name).splitlines()) < 250
+
+
+def test_session_is_kept_only_if_the_player_asks():
+    """«Mantener la sesión iniciada en este PC»: desmarcada por defecto en ambos formularios;
+    sin marcar, el token va a sessionStorage (se pierde al cerrar la pestaña)."""
+    html, account = _read("index.html"), _read("account.js")
+    for pre in ("reg", "login"):
+        tag = html[html.index(f'id="{pre}-remember"') - 60:html.index(f'id="{pre}-remember"') + 40]
+        assert 'type="checkbox"' in tag and "checked" not in tag.replace('type="checkbox"', "")
+        assert f'Account.remember = $("{pre}-remember").checked' in account
+    assert "Mantener la sesión iniciada en este PC" in html
+    store = account[account.index("  store(a) {"):account.index("  drop() {")]
+    assert "if (a.remember) localStorage.setItem" in store and "else sessionStorage.setItem" in store
+    assert "localStorage.removeItem(this.OLD)" in account          # sesiones v2 (sin elegir) se descartan

@@ -106,10 +106,21 @@ def test_sky_has_more_planet_kinds_asteroids_and_rare_ships():
         assert kind in art, kind
     assert "function paintAsteroid(" in art2 and "this.rockSprites" in grav
     assert "this.ships = [mk()];" in grav and "this.nextShip = 14 + Math.random() * 10;" in grav
-    assert "CAPTURE: 3.4," in grav and "cap = R * this.CAPTURE" in grav     # solo lo que entra al halo dibujado
+    assert "ZONE: {RING: 1.7, DISK: 4.1}," in grav                        # zona = lo dibujado (lente + disco)
+    assert "this.inZone(b.x, b.y, b.rim || 0)" in grav and "Math.hypot(dx, dy) < R * RING + rim" in grav
+    assert "(dx / a) ** 2 + (dy / b) ** 2 < 1" in grav and "b = R * DISK * Hole.TILT + rim" in grav
     assert "this.step(d, dt, fx" in grav and "Absorb.swallow(" in grav    # el dado-meteorito también cae
 
 
 @pytest.mark.parametrize("name", ["game_hud.css", "menu_hud.css", "menu_forms.css", "menu_hero.css", "rules.css"])
 def test_no_backdrop_blur_over_the_animated_background(name):
     assert "backdrop-filter" not in _read(name), name
+
+
+def test_sky_planets_that_touch_the_black_hole_are_swallowed():
+    """Los planetas del cielo (cosmos.js) que tocan el disco pasan a la física del agujero."""
+    cosmos, grav = _read("cosmos.js"), _read("menu_gravity.js")
+    assert "*falling()" in cosmos and "take(el)" in cosmos and "this.bodies.add(el)" in cosmos
+    assert "f.a.cancel(); f.done();" in cosmos                    # libera carril y contador
+    assert "this.seize();" in grav and "for (const o of Cosmos.falling())" in grav
+    assert "if (!this.inZone(o.cx, o.cy, o.pr)) continue;" in grav and "Cosmos.take(o.el);" in grav

@@ -3,13 +3,14 @@
 // portada (registro e inicio de sesión incluidos).  Pequeñas naves con estela y planetas
 // cruzan el fondo; si pasan cerca, su trayectoria se curva, aceleran en espiral, se estiran
 // hacia el centro (espaguetización) y el horizonte los traga con un destello en el disco.
-// También flotan asteroides rocosos.  Todo sale de vez en cuando y casi siempre pasa de largo:
-// solo lo que cruza MUY cerca del horizonte termina tragado.  De vez en cuando pasa un
-// dado-meteorito (menu_dice.js), mucho más espaciado que en el menú.
-// Física: solo dentro de la zona de captura (CAPTURE·R = el halo dibujado del agujero) hay
-// gravedad: a = G / r² hacia el centro (Euler semi-implícito, dt ≤ 1/30) y se amortigua la
-// velocidad tangencial, así lo que entra cae en espiral y nunca escapa; afuera todo sigue
-// recto.  Al caer, la marea le arranca jirones y el horizonte lo traga (menu_absorb.js).
+// También flotan asteroides rocosos y, de vez en cuando, un dado-meteorito (menu_dice.js).
+// Zona de captura = la parte DIBUJADA del agujero (inZone): el horizonte con los anillos de la
+// lente (círculo de ZONE.RING·R) y el disco de acreción (elipse de ZONE.DISK·R × ZONE.DISK·R·TILT).
+// Todo lo que la toca con su borde queda atrapado, incluidos los planetas del cielo de fondo
+// (cosmos.js), que pasan a esta física en el punto donde tocan el disco (seize).  Lo que pasa
+// fuera de la zona sigue recto.  Física: a = G / r² hacia el centro (Euler semi-implícito,
+// dt ≤ 1/30) y se amortigua la velocidad tangencial, así lo atrapado cae en espiral y nunca
+// escapa; la marea le arranca jirones y el horizonte lo traga (menu_absorb.js).
 // Sin objetos nuevos por cuadro (pool fijo); lo dibuja MenuFX en su único requestAnimationFrame.
 "use strict";
 
@@ -17,23 +18,46 @@ const Gravity = {
   ships: [], planets: [], rocks: [], sprites: {}, planetSprites: [], rockSprites: [], die: null,
   nextShip: 6, nextPlanet: 16, nextRock: 3, nextDie: 9,
   TRAIL: 18,                                   // puntos de estela por nave
-  CAPTURE: 3.4,                                // radio de captura en R (= halo visible del agujero)
+  CAPTURE: 3.4,                                // escala de la marea (jirones, estiramiento) en R
+  ZONE: {RING: 1.7, DISK: 4.1},                // parte dibujada: lente (círculo) y disco (elipse), en R
   SHIP_RGB: [125, 211, 252], ROCK_RGB: [176, 160, 140],
   PLANET_RGB: [[165, 230, 255], [90, 170, 230], [230, 120, 80], [90, 140, 255], [190, 180, 170], [170, 240, 90]],
 
   build(fx) {
     const mk = () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, trail: new Float32Array(this.TRAIL * 2), n: 0, head: 0,
       caught: false, shed: 0, rgb: this.SHIP_RGB, mass: 0.7});
-    const body = () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, spr: null, size: 0, spin: 0, a: 0, caught: false, shed: 0, rgb: null, mass: 1});
     this.ships = [mk()];                                     // una nave a la vez
-    this.planets = [body()];
-    this.rocks = [body(), body()];
+    this.planets = [this.body()];
+    this.rocks = [this.body(), this.body()];
     this.sprites.ship = this.shipSprite();
     const scale = Math.min(2, fx.dpr * 1.4);
     this.planetSprites = [["ice", 61], ["terra", 62], ["mars", 63], ["neptune", 64], ["rock", 65], ["toxic", 66]]
       .map(([k, seed]) => paintPlanet(k, 14, seed, scale, {hd: true}));
     this.rockSprites = [71, 72, 73, 74].map(seed => paintAsteroid(12, seed, scale));
     this.die = null;
+  },
+
+  body: () => ({on: false, x: 0, y: 0, vx: 0, vy: 0, spr: null, size: 0, w: 0, spin: 0, a: 0, alpha: 1,
+    rim: 0, caught: false, shed: 0, rgb: null, mass: 1}),
+
+  /** ¿Un objeto de radio `rim` centrado en (x, y) toca lo dibujado del agujero? */
+  inZone(x, y, rim = 0) {
+    const R = Hole.R, dx = x - Hole.cx, dy = y - Hole.cy, {RING, DISK} = this.ZONE;
+    if (Math.hypot(dx, dy) < R * RING + rim) return true;          // horizonte + anillos de la lente
+    const a = R * DISK + rim, b = R * DISK * Hole.TILT + rim;      // disco de acreción inclinado
+    return (dx / a) ** 2 + (dy / b) ** 2 < 1;
+  },
+
+  /** Planetas del cielo (cosmos.js) que tocan el agujero: dejan su carril y caen en él. */
+  seize() {
+    if (Hole.cy < -Hole.out * 0.6) return;                   // agujero fuera de la vista (portada desplazada)
+    for (const o of Cosmos.falling()) {
+      if (!this.inZone(o.cx, o.cy, o.pr)) continue;
+      const b = this.planets.find(p => !p.on) || this.planets[this.planets.push(this.body()) - 1];
+      Object.assign(b, {on: true, x: o.cx, y: o.cy, vx: 0, vy: o.vy, spr: o.el, w: o.w, size: o.pr, rim: o.pr,
+        a: o.a, spin: o.spin, alpha: o.alpha, caught: true, shed: 0, rgb: o.rgb, mass: Math.min(2.2, 0.8 + o.pr / 25)});
+      Cosmos.take(o.el);
+    }
   },
 
   /** Nave estilizada que apunta a +x (pintada una vez, 2× para nitidez). */
@@ -65,15 +89,15 @@ const Gravity = {
     }
     const d = Math.hypot(tx - b.x, ty - b.y) || 1;
     b.vx = (tx - b.x) / d * speed; b.vy = (ty - b.y) / d * speed;
-    b.on = true; b.caught = false; b.shed = 0;
+    b.on = true; b.caught = false; b.shed = 0; b.w = 0; b.alpha = 1; b.rim = 6;
   },
 
   /** Paso de física; devuelve r/R (o -1 si el horizonte se lo tragó). */
   step(b, dt, fx, pad = 120) {
     const R = Hole.R, dx = Hole.cx - b.x, dy = Hole.cy - b.y, r = Math.hypot(dx, dy) || 1e-3;
     if (r < R * 1.02) { b.on = false; Absorb.swallow(b.rgb, b.mass); return -1; }
-    const cap = R * this.CAPTURE;                            // solo lo que entra al halo dibujado
-    if (r < cap) b.caught = true;
+    const cap = R * this.CAPTURE;                            // escala de la marea
+    if (!b.caught && this.inZone(b.x, b.y, b.rim || 0)) b.caught = true;   // tocó lo dibujado
     if (b.caught) {
       const ux = dx / r, uy = dy / r, a = 10 * R * R * R / Math.max(r * r, R * R * 0.8);
       b.vx += ux * a * dt; b.vy += uy * a * dt;
@@ -99,13 +123,14 @@ const Gravity = {
     const C = this.CAPTURE, k = rr < C ? (C / rr - 1) * 0.8 : 0, ang = Math.atan2(Hole.cy - b.y, Hole.cx - b.x);
     c.setTransform(dpr, 0, 0, dpr, dpr * b.x, dpr * b.y);
     c.rotate(ang); c.scale(1 + k, 1 / (1 + k * 0.7)); c.rotate(-ang);
-    c.globalAlpha = Math.max(0, Math.min(1, (rr - 1.02) / 0.9));
+    c.globalAlpha = Math.max(0, Math.min(1, (rr - 1.02) / 0.9)) * (b.alpha ?? 1);
   },
 
   draw(fx, dt) {
     if (MenuFX.reduced || !Hole.R) return;
     dt = Math.min(dt, 1 / 30);
     const {c, dpr} = fx;
+    this.seize();
     if ((this.nextShip -= dt) <= 0) {
       const b = this.ships.find(s => !s.on);
       if (b) { this.launch(b, fx, 80 + Math.random() * 50, Math.random() < 0.2); b.n = 0; }
@@ -128,8 +153,11 @@ const Gravity = {
       if (rr < 0 || !b.on) continue;
       b.a += b.spin * dt;
       this.warp(c, b, rr, dpr); c.rotate(b.a);
-      const s = b.size * (b.spr.width / b.spr.height) * (list === this.rocks ? 2.6 / 2 : 3 / 2.4);
-      c.drawImage(b.spr, -s / 2, -s / 2, s, s);
+      if (b.w) { const h = b.w * b.spr.height / b.spr.width; c.drawImage(b.spr, -b.w / 2, -h / 2, b.w, h); }
+      else {
+        const s = b.size * (b.spr.width / b.spr.height) * (list === this.rocks ? 2.6 / 2 : 3 / 2.4);
+        c.drawImage(b.spr, -s / 2, -s / 2, s, s);
+      }
       if (b.caught) { c.setTransform(dpr, 0, 0, dpr, 0, 0); Absorb.redshift(c, b.x, b.y, b.size * 0.6, (2.2 - rr) / 1.2); }
     }
     c.setTransform(dpr, 0, 0, dpr, 0, 0); c.globalAlpha = 1;
@@ -151,7 +179,7 @@ const Gravity = {
     this.launch(b, fx, speed, Math.random() < hole);
     const i = Math.random() * sprites.length | 0, planet = sprites === this.planetSprites;
     b.spr = sprites[i]; b.rgb = planet ? this.PLANET_RGB[i] : this.ROCK_RGB; b.mass = planet ? 1.4 : 0.5;
-    b.size = size; b.spin = (Math.random() - 0.5) * spin; b.a = Math.random() * 6;
+    b.size = size; b.rim = size * 0.5; b.spin = (Math.random() - 0.5) * spin; b.a = Math.random() * 6;
   },
 
   /** Estela de propulsión: anillo de posiciones recientes, aditiva y cada vez más tenue. */
@@ -175,7 +203,7 @@ const Gravity = {
     const sin = Math.sin(Dice.ANG), cos = Math.cos(Dice.ANG);
     if (!this.die && (this.nextDie -= dt) <= 0) {
       const d = Object.assign(Dice.spawn(fx, Dice.NAMES[Math.random() * 4 | 0], false), {z: 0.85, s: 13, v: 210, k: 1, fade: 1});
-      d.vx = -sin * d.v; d.vy = cos * d.v; d.on = true; d.caught = false; d.shed = 0; d.mass = 1;
+      d.vx = -sin * d.v; d.vy = cos * d.v; d.on = true; d.caught = false; d.shed = 0; d.mass = 1; d.rim = d.s * 0.5;
       d.rgb = Dice.COLORS[d.color];
       if (Math.random() < 0.35) this.aim(d, fx);
       this.die = d;
