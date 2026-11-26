@@ -33,7 +33,8 @@ _PORT, _BUF = int(os.getenv("TCP_PORT", "65432")), 4096
 _MAX_LINE = 64 * 1024
 _ROOM_ONLY = {"LOBBY_QUERY", "COLOR_SELECT", "GAME_START", "SYNC_RESPONSE",
               "ROLL_DICE", "DRAG_MOVE", "CROWN_SELECT", "CHAT_SEND",
-              "BOT_ADD", "BOT_REMOVE"}
+              "BOT_ADD", "BOT_REMOVE", "VOICE_JOIN", "VOICE_LEAVE",
+              "VOICE_SIGNAL"}
 
 
 class ParquesServer(AccountsMixin, RoomsMixin, StatsMixin):

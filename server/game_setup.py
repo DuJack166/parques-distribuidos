@@ -191,6 +191,7 @@ class GameSetupMixin:
             for s in self.clients.values():
                 s["color"] = s["room"] = None
             self.clients.clear()
+            self.voice.clear()
         self.bots.clear()   # los Bots cierran su socket al terminar
         self._bcast_lobby()
 

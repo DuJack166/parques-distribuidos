@@ -1,0 +1,23 @@
+/* Archivo generado con asistencia de IA (Claude Code, Opus 5.5) – Trazabilidad académica.
+   client_web/voice.css – Barra del chat de voz (pre-sala y HUD de la partida). */
+.voice-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 10px 0; }
+.voice-bar[hidden] { display: none; }
+.voice-bar button { display: inline-flex; align-items: center; gap: 7px; height: 36px; padding: 0 14px; border-radius: 999px;
+  font: 600 12.5px var(--hud); letter-spacing: .5px; color: #dbe7ff; background: rgba(10, 16, 40, .86);
+  border: 0; box-shadow: inset 0 0 0 1px var(--edge); cursor: pointer;
+  transition: color .2s, background-color .2s, box-shadow .2s, transform .15s; }
+.voice-bar button:hover { color: #fff; background: rgba(34, 211, 238, .13); box-shadow: inset 0 0 0 1px var(--cyan); }
+.voice-bar button:active { transform: scale(.95); }
+.voice-bar button:focus-visible { outline: 2px solid var(--cyan); outline-offset: 3px; }
+.voice-bar .ico { width: 17px; height: 17px; color: var(--cyan); flex: none; }
+.voice-bar.on .voice-join .ico { color: #4ade80; }
+.voice-bar .voice-mic { width: 36px; padding: 0; justify-content: center; }
+.voice-bar .voice-mic.muted .ico { color: var(--rose); }
+.voice-members { display: flex; flex-wrap: wrap; gap: 6px; }
+.voice-members .vm { padding: 3px 9px; border-radius: 999px; font: 600 11.5px var(--hud); color: #cbd5e1;
+  background: rgba(8, 13, 32, .7); box-shadow: inset 0 0 0 1px rgba(148, 163, 184, .3); transition: box-shadow .15s, color .15s; }
+.voice-members .vm.talk { color: #fff; box-shadow: inset 0 0 0 1px #4ade80, 0 0 10px rgba(74, 222, 128, .55); }
+/* En la partida: al lado del botón Chat, sin tapar el tablero */
+.chat-dock { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.chat-dock .voice-bar { margin: 0; max-width: calc(var(--side) - 8px); }
+@media (prefers-reduced-motion: reduce) { .voice-bar button, .voice-members .vm { transition: none; } }

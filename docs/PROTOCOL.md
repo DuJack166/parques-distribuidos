@@ -38,6 +38,8 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `BOT_ADD` / `BOT_REMOVE` | `{color, difficulty}` / `{color}` | Solo en la pre-sala de una sala `bots` o de una sala `private` (aquí solo su creador, `room.host`; otro jugador recibe `ERROR`). En las públicas: `BOT_VOTE_START`. `difficulty` ∈ `normal, hard`; máximo 3 Bots. El Bot entra como cliente TCP con `AUTH_LOGIN {bot_ticket}`; el servidor espera su registro y responde `LOBBY_STATE` o `ERROR`. |
 | `BOT_VOTE_START` | `{difficulty}` | Pre-sala de una sala **pública**: propone añadir un Bot (cuenta como voto «sí»). Una votación a la vez. |
 | `BOT_VOTE_CAST` | `{id, yes}` | Voto Sí/No de un humano de la sala en la votación `id`. |
+| `VOICE_JOIN` / `VOICE_LEAVE` | `{}` | Chat de voz de la sala (solo humanos). Responde `VOICE_PEERS` al que entra y difunde `VOICE_STATE`. Salir de la sala también deja la voz. |
+| `VOICE_SIGNAL` | `{to, data}` | Señalización WebRTC (`data` = `{sdp}` o `{candidate}`) hacia otro miembro de la voz de la misma sala; máx. 16 KB y 120 cada 10 s. El audio no pasa por el servidor. |
 | `CHAT_SEND` | `{text, client_id}` | Máx. 200 caracteres; 1 mensaje cada 1.2 s; `client_id` evita duplicados. |
 | `STATS_QUERY` | `{query_type, username?}` | Solo lectura. `top_winners`, `player_stats`, `match_history`, `player_probability`, `registered_users`, `live_probabilities` (o `win_probability`; fuera de una sala no hay progreso en vivo). |
 
@@ -72,6 +74,9 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `RECOMMENDATION` | **Privado**, solo al humano en turno: `{seq, token_index, origin, destination, dice_value, plan:[…], category, label, reason, summary, risk_level, risk_text, metrics:{captured, risk_before, risk_after, risk_hits, capture_chance_next, steps, safe}, options:[{rank, summary, delta, risk_after}], margin, alternatives, engine, ai:{enabled, provider, model, pending}}`. `reason`: consejo corto sin números de casilla (p. ej. «Usa el 3 con la ficha 1 para llevarla al seguro.»); `risk_level` ∈ `ninguno, bajo, medio, alto`. `DICE_RESULT.recommendation` y `MOVE_OK.recommendation` solo llevan avisos públicos (cárcel, coronar, sin jugadas) o `null`. |
 | `AI_EXPLANATION` | `{seq, text \| null, source}`. Justificación («¿Por qué?») redactada por la IA generativa para la recomendación `seq`: compara la jugada elegida con las opciones descartadas (`RECOMMENDATION.options`), sin casillas, porcentajes ni cifras ajenas. El cliente la muestra debajo del consejo; `text: null` ⇒ solo queda el consejo del motor. |
 | `BOT_VOTE` | `{id, status, proposer, difficulty, yes:[username], no:[username], needed, voters, seconds_left, reason}`. `status` ∈ `open, approved, rejected, expired, cancelled`. `needed` = mayoría de los humanos presentes (`voters // 2 + 1`). Con `approved` entra un Bot en el primer color libre (luego llega `LOBBY_STATE`). |
+| `VOICE_PEERS` | `{peers:[username], ice_servers}`. Solo al que entra: él envía la oferta a cada `peer` (nunca hay ofertas cruzadas). `ice_servers`: STUN públicos y, si existen `TURN_URL`/`TURN_USERNAME`/`TURN_CREDENTIAL`, un TURN. |
+| `VOICE_STATE` | `{members:[username]}`. Quién está en la voz de la sala. |
+| `VOICE_SIGNAL` | `{from, data}`. Señalización WebRTC reenviada sin modificar. |
 | `CHAT_MSG` | `{id, username, color, text, kind: "human" \| "bot", ts}` |
 | `ERROR` | `{reason}` (por ejemplo, `"Bloqueado por semáforo: no es tu turno"`) |
 

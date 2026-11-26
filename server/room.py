@@ -9,7 +9,7 @@ partidas corren a la vez sin compartir estado.
 
 Las reglas viven en los mixins (``lobby``, ``game_setup``, ``game_flow``,
 ``initial_roll``, ``turn_timer``, ``disconnect``, ``chat``,
-``recommend_flow``, ``bot_vote``, ``ready``); aquí solo están el estado, el envío y el despacho.
+``recommend_flow``, ``bot_vote``, ``ready``, ``voice``); aquí solo están el estado, el envío y el despacho.
 """
 from __future__ import annotations
 
@@ -32,6 +32,7 @@ from server.stats_db import StatsDB
 from server.stats_flow import StatsMixin
 from server.turn_manager import TurnManager
 from server.turn_timer import TurnTimerMixin
+from server.voice import VoiceMixin
 
 _AUTO_TYPES = {"DICE_RESULT", "MOVE_OK", "CROWN_OK", "INITIAL_DICE"}
 _DEFAULT_DB = os.path.join(os.path.dirname(os.path.dirname(
@@ -46,7 +47,7 @@ def open_stats() -> StatsDB:
 
 class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
                DisconnectMixin, ChatMixin, RecommendMixin, TurnTimerMixin,
-               BotVoteMixin, ReadyMixin, StatsMixin):
+               BotVoteMixin, ReadyMixin, VoiceMixin, StatsMixin):
     """Sala con una partida.  ``kind`` ∈ ``public``, ``private``, ``bots``."""
 
     def __init__(self, room_id: str = "sala", kind: str = "private",
@@ -77,6 +78,7 @@ class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
         self._in_action = False
         self._defer_turn_start = False
         self._init_chat()
+        self._init_voice()              # chat de voz (señalización WebRTC)
         self._init_vote()               # votación de Bots (salas públicas)
         self._init_ready()              # «Listo para jugar» (salas públicas)
         self._init_turn_timer()         # 1:30 por turno (TURN_TIMEOUT_S)
@@ -134,6 +136,9 @@ class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
             "BOT_VOTE_START": lambda: self._on_vote_start(session, p),
             "BOT_VOTE_CAST": lambda: self._on_vote_cast(session, p),
             "READY_SET": lambda: self._on_ready(session, p),
+            "VOICE_JOIN": lambda: self._on_voice_join(session),
+            "VOICE_LEAVE": lambda: self._on_voice_leave(session),
+            "VOICE_SIGNAL": lambda: self._on_voice_signal(session, p),
         }
         handler = handlers.get(t)
         if handler:
