@@ -156,7 +156,7 @@ def _deepen(result: SearchResult, color: str, dice, remaining,
             if tier >= len(opts):
                 break
         top = [o for o in opts if o.searched][:_FOLLOW_TOP]
-        pair = dice[0] == dice[1]
+        pair = len(dice) == 2 and dice[0] == dice[1]
         weight = 1.0 if pair else _FOLLOW_WEIGHT    # con par relanzo ya
         gains = [_follow_up(o.plan.state, color, clock) for o in top]
         for o, g in zip(top, gains):

@@ -17,6 +17,7 @@ const MoveClick = {
   /** Etiqueta del dado que usaría el destino: «Dado 1», «Dado 2» o «Suma». */
   label(dv) {
     const r = S.remaining || [];
+    if (S.lastDice && S.lastDice.length === 1) return "Dado";   // último tramo: un solo dado
     if (r.length === 2 && r[0] === r[1]) return dv === r[0] ? "Un dado" : "Suma";
     if (dv === r[0]) return "Dado 1";
     if (dv === r[1]) return "Dado 2";

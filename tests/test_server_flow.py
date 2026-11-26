@@ -165,7 +165,8 @@ class TestRules:
 
     def test_pair_without_legal_moves_keeps_turn(self, duo):
         srv, a, _ = duo
-        for i, p in enumerate([207, GOAL, GOAL, GOAL]):
+        # 2 en la Meta (con 3 regiría la regla de un solo dado) y dos a 1 casilla
+        for i, p in enumerate([207, 207, GOAL, GOAL]):
             srv.engine.force_position("red", i, p)
         with patch.object(srv, "_roll_dice", return_value=(2, 2)):
             send(srv, a, "ROLL_DICE")

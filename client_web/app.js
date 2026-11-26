@@ -118,8 +118,10 @@ const App = {
       S.jailAttempts = (S.positions[p.color] || []).every(v => v === JAIL || v === GOAL)
         ? p.jail_attempts_left : null;
       UI.recommendation(null); UI.crownBanner(false);
-      UI.log(`Turno de ${p.username || COLOR_ES[p.color]}`, p.color);
-      if (p.color === S.myColor) UI.toast("¡Es tu turno! Lanza los dados", "ok");
+      UI.log(`Turno de ${p.username || COLOR_ES[p.color]}` + (p.single_die ? " (un solo dado: última ficha a 6 o menos de la Meta)" : ""), p.color);
+      UI.singleDie(!!p.single_die);   // SPEC §3: último tramo con un solo dado
+      if (p.color === S.myColor) UI.toast(p.single_die ? "¡Tu última ficha está a 6 o menos de la Meta! Lanzas un solo dado: necesitas el número exacto"
+        : "¡Es tu turno! Lanza los dados", "ok");
     },
     DICE_RESULT(p) {
       S.positions = p.all_positions || S.positions;
@@ -135,7 +137,7 @@ const App = {
       }
       UI.dice(p.dice, p.color);
       UI.recommendation(p.recommendation);
-      UI.log(`${p.username} sacó ${p.dice[0]} y ${p.dice[1]}` + (p.is_pair ? " (¡pares!)" : "") +
+      UI.log(`${p.username} sacó ${p.dice.length === 1 ? `${p.dice[0]} (un solo dado)` : `${p.dice[0]} y ${p.dice[1]}`}` + (p.is_pair ? " (¡pares!)" : "") +
         (p.auto ? " (automático)" : ""), p.color);
       if (p.jail_consumed) {
         const n = (p.jail_result || {}).released_count || 0;

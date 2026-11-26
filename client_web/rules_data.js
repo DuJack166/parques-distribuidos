@@ -55,7 +55,10 @@ const RULES = [
       `<p>Después de su último seguro, cada ficha entra a su <b>pasillo de color</b> de 7 casillas, donde nadie la captura.</p>`],
     ["flag", "Llegada exacta",
       `<ul><li>Para entrar a la nave de escape necesitas la <b>cuenta exacta</b>: si el dado te pasa de largo, esa jugada no vale.</li>
-        <li>La ficha sube la escalera de su color y espera en la compuerta de la nave de escape.</li></ul>`],
+        <li>La ficha sube la escalera de su color y espera en la compuerta de la nave de escape.</li>
+        <li><b>Último tramo con un solo dado:</b> si ya tienes 3 fichas en la Meta y a la última le faltan
+          <b>6 casillas o menos</b>, lanzas <b>un solo dado</b> (sin pares ni tiro extra). Necesitas el número exacto;
+          si te pasas, el turno pasa al siguiente.</li></ul>`],
     ["blackhole", "Fases de destrucción",
       `<ul><li>La nave cambia según el avance del jugador que va adelante, y el daño nunca baja.</li>
         <li><b>Intacta</b> (0–25 %), <b>agrietada</b> con humo y cortocircuitos (25–60 %) y

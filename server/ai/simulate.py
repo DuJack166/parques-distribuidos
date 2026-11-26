@@ -14,6 +14,7 @@ import random
 
 from server.ai.state import from_engine
 from server.board_engine import BoardEngine
+from server.board_rules import single_die_turn
 
 MAX_ROLLS: int = 20_000
 
@@ -48,8 +49,9 @@ def play_game(policies: dict, rng: random.Random,
 
 def _roll(engine: BoardEngine, order, color: str, policy, rng, captures) -> bool:
     """Un lanzamiento de *color*.  ``True`` si conserva el turno."""
-    dice = (rng.randint(1, 6), rng.randint(1, 6))
-    pair = dice[0] == dice[1]
+    single = single_die_turn(color, engine.get_positions(color))   # SPEC §3
+    dice = (rng.randint(1, 6),) if single else (rng.randint(1, 6), rng.randint(1, 6))
+    pair = not single and dice[0] == dice[1]
     info = engine.register_dice_roll(color, dice)
     jail = None
     if engine.none_on_board(color):

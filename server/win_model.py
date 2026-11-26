@@ -7,11 +7,14 @@ Probabilidad de victoria de un jugador registrado.
   ``(victorias + 1) / (partidas + 2)``.  Un jugador nuevo parte de 50 %
   y la estimación converge a su tasa real a medida que juega; evita los
   extremos 0 % / 100 % con pocas partidas.
-* **En partida:** se combina con el progreso de sus 4 fichas según la
-  fórmula de SPEC.md §5: ``puntaje = 0.4 · tasa + 0.6 · progreso``.
-  Como es una probabilidad de **ganar esta partida**, los puntajes de los
-  jugadores de la sala se normalizan para que sumen 100 %:
-  ``P(i) = puntaje(i) / Σ puntajes`` (``normalize``).
+* **En partida (SPEC.md §5):** el *puntaje* ``0.4 · tasa + 0.6 · progreso``
+  se sigue mostrando como referencia, pero la probabilidad de **ganar esta
+  partida** usa los mismos pesos sobre dos partes que sí son probabilidades
+  y suman 100 % entre los jugadores de la sala (``blend``):
+  ``P(i) = 0.4 · tasa(i) / Σ tasas + 0.6 · tablero(i)``, donde *tablero* es
+  la fracción de partidas simuladas desde la posición actual que gana
+  (``server/win_sim.py``).  El progreso promedio de las 4 fichas, en cambio,
+  aplanaba todo: con 3 fichas en la Meta y la última cerca daba ≈ 45 %.
 """
 from __future__ import annotations
 
@@ -42,6 +45,24 @@ def normalize(rows: list[dict]) -> list[dict]:
         r["method"] = (f"puntaje {r['score']:.1%} = 0.4 · {r['smoothed_rate']:.1%} (Laplace) "
                        f"+ 0.6 · {r['live_progress']:.1%} (progreso); "
                        f"P = {r['score']:.1%} / {total:.1%} (suma de la sala) = {r['probability']:.1%}")
+    return rows
+
+
+def blend(rows: list[dict], board: dict, games: int) -> list[dict]:
+    """P(ganar) en vivo: 0.4 · parte del historial + 0.6 · parte del tablero.
+
+    *rows*: salidas de ``describe`` con ``color``; *board*: ``{color:
+    fracción de partidas simuladas que gana}`` (``win_sim.board_shares``)."""
+    total_rate = sum(r["smoothed_rate"] for r in rows) or 1.0
+    for r in rows:
+        hist = r["smoothed_rate"] / total_rate
+        sim = board.get(r["color"], 0.0)
+        r.update(history_share=hist, board_share=sim, simulations=games,
+                 probability=W_HISTORY * hist + W_PROGRESS * sim)
+        r["method"] = (f"P = 0.4 · {hist:.1%} (historial: su tasa Laplace {r['smoothed_rate']:.1%} "
+                       f"entre las de la sala) + 0.6 · {sim:.1%} (gana {sim:.0%} de {games} partidas "
+                       f"simuladas desde aquí) = {r['probability']:.1%}.  Puntaje SPEC (referencia): "
+                       f"0.4 · {r['smoothed_rate']:.1%} + 0.6 · {r['live_progress']:.1%} = {r['score']:.1%}")
     return rows
 
 

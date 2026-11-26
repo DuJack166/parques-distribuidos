@@ -5,14 +5,13 @@
 Cada acción (``ROLL_DICE``, ``DRAG_MOVE``, ``CROWN_SELECT``) se ejecuta
 dentro de :meth:`_turn_action`, que adquiere el ``threading.Semaphore``
 del ``TurnManager``: solo el jugador activo juega y los demás quedan
-bloqueados.  La validación la hace siempre ``BoardEngine``.
-
-La jugada sugerida llega en privado al jugador en turno (``recommend_flow``).
+bloqueados.  La validación la hace siempre ``BoardEngine``; la jugada
+sugerida llega en privado al jugador en turno (``recommend_flow``).
 """
 from __future__ import annotations
 
 from server.ai.state import from_engine, has_legal_move
-from server.board_rules import JAIL
+from server.board_rules import JAIL, single_die_turn
 from server.initial_roll import PHASE_INITIAL
 from server.protocol import make_msg
 
@@ -102,12 +101,14 @@ class GameFlowMixin:
         if self.remaining_dice.get(color):
             return self._fail(session, "Aún tienes dados pendientes por mover",
                               "ERROR")
+        single = single_die_turn(color, self.engine.get_positions(color))  # SPEC §3: 1 dado
         d1, d2 = self._roll_dice()
-        dice, is_pair = (d1, d2), d1 == d2
+        dice = (d1,) if single else (d1, d2)
+        is_pair = not single and d1 == d2
         self._pending_dice[color] = dice
         ri = self.engine.register_dice_roll(color, dice)
         out = {"color": color, "username": session["username"],
-               "dice": [d1, d2], "is_pair": is_pair,
+               "dice": list(dice), "is_pair": is_pair, "single_die": single,
                "extra_roll": ri["extra_roll"], "crown_reward": False,
                "crownable": [], "jail_result": None, "recommendation": None,
                "remaining_dice": [], "no_legal_moves": False,
@@ -161,8 +162,8 @@ class GameFlowMixin:
                     "Lanza de nuevo (pares)." if is_pair
                     else "Turno cedido.")}
         else:
-            self.remaining_dice[color] = [d1, d2]
-            out["remaining_dice"] = [d1, d2]
+            self.remaining_dice[color] = list(dice)
+            out["remaining_dice"] = list(dice)
 
         out["positions"] = self.engine.get_positions(color)
         out["all_positions"] = self.engine.get_all_positions()
@@ -211,7 +212,7 @@ class GameFlowMixin:
             discarded = remaining.pop()  # dado sobrante sin jugada legal
         self.remaining_dice[color] = remaining
         won = self.engine.has_won(color)
-        pair_again = not remaining and dice[0] == dice[1] and not won
+        pair_again = not remaining and len(dice) == 2 and dice[0] == dice[1] and not won
         self._bcast(make_msg("MOVE_OK", {
             "color": color, "username": session["username"],
             "token_index": idx, "origin": origin, "destination": dest,

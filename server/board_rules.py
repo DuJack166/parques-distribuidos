@@ -105,3 +105,31 @@ def progress_ratio(color: str, position: int) -> float:
     if position >= 200:
         return (entry_steps + position % 100) / TOTAL_PATH
     return ((position - _EXITS[color]) % COMMON_TRACK) / TOTAL_PATH
+
+
+# Regla del último tramo (SPEC §3): con 3 fichas en la Meta y la 4.ª en juego
+# a 6 casillas o menos de coronar, el jugador lanza UN solo dado.
+SINGLE_DIE_STEPS: int = 6
+
+
+def steps_to_goal(color: str, position: int) -> int | None:
+    """Casillas que le faltan a una ficha para llegar a la Meta (``None`` en la
+    cárcel, 0 en la Meta).  Desde la Salida son ``TOTAL_PATH`` (71)."""
+    if position == JAIL:
+        return None
+    if position == GOAL:
+        return 0
+    if position >= 200:
+        return HALLWAY_LEN + 1 - position % 100
+    to_entry = (_HALLWAY_ENTRY[color] - position) % COMMON_TRACK
+    return to_entry + HALLWAY_LEN + 1
+
+
+def single_die_turn(color: str, positions: list[int]) -> bool:
+    """¿Este turno se lanza con un solo dado?  Solo si 3 fichas están en la
+    Meta y la última, ya en juego, está a ``SINGLE_DIE_STEPS`` o menos."""
+    if positions.count(GOAL) != TOKENS_PER_PLAYER - 1:
+        return False
+    last = next(p for p in positions if p != GOAL)
+    left = steps_to_goal(color, last)
+    return left is not None and left <= SINGLE_DIE_STEPS

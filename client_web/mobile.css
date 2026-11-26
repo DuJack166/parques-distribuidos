@@ -28,6 +28,7 @@ html:has(#game:not([hidden])), body:has(#game:not([hidden])) { overscroll-behavi
     /* proa .0875·bw + tablero .9356·bw: los motores quedan detrás del dock */
     --bw: min(calc(100vw - 4px), calc((100dvh - var(--dockh) - var(--top) - 4px) / 1.023)); }
   /* La nave se centra en el alto que deja el dock (sobra espacio en pantallas altas) */
+  #game:has(#game-players li:nth-child(3)) { --dockh: calc(242px + env(safe-area-inset-bottom, 0px)); }
   #board-col { position: absolute; inset: var(--top) 0 calc(var(--dockh) - 6px); height: auto; margin: 0;
     padding: calc(var(--bw) * .0875) 0 0; align-items: center; overflow: hidden; }
   .hud-top { position: fixed; top: calc(var(--top) + 6px); left: 8px; right: 8px; z-index: 6; }
@@ -45,7 +46,7 @@ html:has(#game:not([hidden])), body:has(#game:not([hidden])) { overscroll-behavi
   .m-only { display: inline-flex !important; }
   #game { position: fixed; inset: 0; min-height: 0; height: 100dvh; --side: 0px;
     --sl: env(safe-area-inset-left, 0px); --sr: env(safe-area-inset-right, 0px);
-    --bw: min(calc((100dvh - 6px) / .9356), calc(100vw - 330px - var(--sl) - var(--sr))); }
+    --bw: min(calc((100dvh - 6px) / .9356), calc(100vw - 350px - var(--sl) - var(--sr))); }
   #board-col { position: absolute; inset: 0 auto 0 var(--sl); width: calc(var(--bw) + 6px); height: auto; margin: 0;
     padding: 0; align-items: center; justify-content: center; overflow: hidden; }
   #panel.hud { position: absolute; inset: 0 0 0 calc(var(--sl) + var(--bw) + 10px); display: grid; gap: 6px;
@@ -55,6 +56,11 @@ html:has(#game:not([hidden])), body:has(#game:not([hidden])) { overscroll-behavi
     padding: 6px calc(8px + var(--sr)) 6px 4px; }
   .hud-top { grid-area: top; position: static; display: flex; justify-content: flex-end; gap: 8px; }
   .hud-top .hud-pill { height: 34px; }
+  /* Columna angosta: dados y «Lanzar dados» caben en una fila sin cortarse */
+  .die3d { --d: 34px; }
+  .hud .dice-row { gap: 10px; }
+  #btn-roll { min-height: 50px; padding: 8px; font-size: 12.5px; letter-spacing: 1px; gap: 6px; }
+  #btn-roll [data-icon], #btn-roll kbd { display: none; }
 }
 
 /* ── Piezas del dock (comunes a vertical y horizontal) ─────────── */
@@ -67,6 +73,9 @@ html:has(#game:not([hidden])), body:has(#game:not([hidden])) { overscroll-behavi
   #game-players::-webkit-scrollbar { display: none; }
   #game-players li { flex: 0 1 auto; min-width: 0; padding: 4px 10px; font-size: 12px; }
   #game-players .chips { display: none; }
+  /* 3 o 4 jugadores: 2 columnas para que se lean los nombres (en una fila quedaban en «B…») */
+  #game-players:has(li:nth-child(3)) { display: grid; grid-template-columns: 1fr 1fr; gap: 4px 6px; }
+  #game-players:has(li:nth-child(3)) li { padding: 3px 9px; }
 
   #turn-lock { grid-area: lock; min-height: 40px; padding: 6px 12px; }
   .hud .lock span { flex-direction: row; align-items: baseline; gap: 8px; overflow: hidden; }

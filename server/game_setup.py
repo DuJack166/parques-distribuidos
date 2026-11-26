@@ -18,6 +18,7 @@ import threading
 import time
 
 from server.board_engine import BoardEngine
+from server.board_rules import single_die_turn
 from server.initial_roll import PHASE_INITIAL
 from server.protocol import make_msg
 from server.sync_berkeley import (FALLBACK_SOURCE, calculate_offsets,
@@ -147,6 +148,8 @@ class GameSetupMixin:
                            self.engine.get_jail_attempts_left(color)}
             if initial:
                 payload.update(self.initial_info())
+            else:   # SPEC §3: última ficha a ≤ 6 de la Meta → un solo dado
+                payload["single_die"] = single_die_turn(color, self.engine.get_positions(color))
             # Límite de tiempo (turn_timer): también en el dado inicial
             payload["turn_seconds"] = int(self.turn_timeout)
             self._arm_turn_timer(color)
@@ -198,16 +201,15 @@ class GameSetupMixin:
 
     # ── Estadísticas en vivo (ver server/stats_flow.py) ─────────────
 
-    def _live_players(self) -> list[dict]:
-        return self.turns.get_players()
-
-    def _live_progress(self, username: str) -> float | None:
-        """Progreso 0..1 si *username* está en la partida en curso."""
-        if not self.playing:
-            return None
-        pl = next((x for x in self.turns.get_players()
-                   if x["username"].casefold() == username.casefold()), None)
-        if pl is None:
-            return None
-        return self.stats._compute_progress(
-            self.engine.get_positions(pl["color"]), pl["color"])
+    def _live_snapshot(self) -> dict | None:
+        """Foto de la partida en curso para P(ganar): jugadores (con ``bot``),
+        posiciones, orden y a quién le toca.  La simulación corre fuera del
+        candado (``stats_flow``), así consultar no frena la partida."""
+        with self._state_lock:
+            if not (self.playing or self.phase == PHASE_INITIAL) or not self.turns.player_count():
+                return None
+            players, pos = self._players(), self.engine.get_all_positions()
+            order = [p["color"] for p in players]
+            return {"players": players, "order": order,
+                    "positions": {c: list(pos.get(c, [-1] * 4)) for c in order},
+                    "current": self.turns.current_turn_color() if self.playing else order[0]}

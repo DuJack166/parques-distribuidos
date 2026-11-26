@@ -25,6 +25,7 @@ import os
 import threading
 import time
 
+from server.board_rules import single_die_turn
 from server.protocol import make_msg
 
 
@@ -118,6 +119,8 @@ class ReconnectMixin:
                     "seconds_left": max(0, int(left))}
             if not self.playing:
                 turn.update(self.initial_info())
+            else:
+                turn["single_die"] = single_die_turn(cur, self.engine.get_positions(cur))
         mine = bool(turn and turn["color"] == color)
         with self._lock:
             away = sorted(self.away)

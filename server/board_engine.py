@@ -171,7 +171,7 @@ class BoardEngine:
         (3 pares seguidos → puede coronar una ficha).
         """
         self._locked.pop(color, None)          # dados nuevos: sin bloqueo
-        if dice[0] != dice[1]:
+        if len(dice) != 2 or dice[0] != dice[1]:   # un solo dado: nunca es par
             self._pairs_count[color] = 0
             return {"extra_roll": False, "crown_reward": False}
 

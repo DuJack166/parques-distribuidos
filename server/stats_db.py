@@ -139,6 +139,20 @@ class StatsDB:
         return {"username": username, "total_matches": total, "wins": wins,
                 "win_rate": wins / total if total > 0 else 0.0}
 
+    def bot_stats(self, username: str) -> dict:
+        """Historial real de un Bot (por su nombre, p. ej. «Bot Pacho»): partidas
+        jugadas como Bot y victorias.  No entra al ranking de humanos; sirve
+        para su probabilidad en vivo (antes los Bots partían de un 50 % inventado)."""
+        total = int(self._q("SELECT COUNT(*) AS c FROM match_players "
+                            "WHERE LOWER(username) = LOWER(?) AND is_bot = 1",
+                            (username,))[0]["c"])
+        wins = int(self._q(
+            "SELECT COUNT(*) AS c FROM matches m WHERE LOWER(m.winner) = LOWER(?) AND EXISTS "
+            "(SELECT 1 FROM match_players b WHERE b.match_id = m.match_id "
+            "AND LOWER(b.username) = LOWER(m.winner) AND b.is_bot = 1)", (username,))[0]["c"])
+        return {"username": username, "total_matches": total, "wins": wins,
+                "win_rate": wins / total if total > 0 else 0.0}
+
     def match_history(self, username: str, limit: int = 10) -> list[dict]:
         """Partidas recientes: ``{match_id, winner, played_at, color,
         won, participants}`` (la más reciente primero)."""

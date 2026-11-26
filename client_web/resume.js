@@ -30,6 +30,7 @@ const Resume = {
     UI.screen("game");
     Ship.reset();
     UI.dice(S.lastDice || [0, 0], t ? t.color : "", false);
+    if (t && t.single_die && !S.lastDice) UI.singleDie(true);
     UI.crownBanner(S.pendingCrown);
     UI.recommendation(null);
     UI.log("Volviste a la partida: sigue donde la dejaste");
