@@ -84,6 +84,6 @@ class TestNoSquareNumbers:
                  "fichas_y_dados": [{"ficha": 1, "dado": 3}]}
         assert check_explanation("Mueve la ficha 1 a la casilla 3, al seguro.", facts) is None
         assert check_explanation("Con el 3 tu ficha 1 queda 3 % expuesta.", facts) is None
-        assert check_explanation("Usa el 3 con la ficha uno y ponla a salvo.", facts) is None
+        assert check_explanation("Mejor mueve la ficha 4: es más segura.", facts) is None   # ficha ajena
         ok = "¡Usa el 3 con tu ficha 1 y ponla a salvo en el seguro!"
         assert check_explanation(ok, facts) == ok

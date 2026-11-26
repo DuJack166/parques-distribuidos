@@ -53,6 +53,7 @@ document.getElementById("game").insertAdjacentHTML("beforeend", `
           <button id="btn-ia-min" class="hud-link" type="button" aria-expanded="true" aria-label="Minimizar o expandir el recomendador"><span data-icon="chevron"></span></button></div>
         <div class="ia-body">
           <p id="rec-text"></p>
+          <p id="rec-why" class="rec-why" hidden><b id="rec-why-tag">¿Por qué?</b> <span id="rec-why-text"></span></p>
           <div class="ia-row"><span id="rec-risk" class="chip"></span><span id="rec-source" class="small muted"></span>
             <button id="btn-ia" class="accent-btn">Aplicar jugada</button></div>
         </div>

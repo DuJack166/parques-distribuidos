@@ -23,6 +23,14 @@ class StatsMixin:
         """Progreso 0..1 de *username* en la partida en curso, o ``None``."""
         return None
 
+    def _live_rows(self) -> list[dict]:
+        """P(ganar) en vivo de los jugadores de la partida (suman 100 %)."""
+        rows = [{"color": pl["color"], **win_model.describe(
+            self.stats.player_stats(pl["username"]),
+            self._live_progress(pl["username"]) or 0.0)}
+            for pl in self._live_players()]
+        return win_model.normalize(rows) if rows else []
+
     def _on_stats(self, session: dict, p: dict) -> None:
         q = str(p.get("query_type", ""))
         raw = str(p.get("username") or session["username"] or "").strip()
@@ -42,15 +50,14 @@ class StatsMixin:
         elif q == "match_history":
             d = {"username": user, "history": self.stats.match_history(user)}
         elif q == "player_probability":
-            with guard:
-                d = win_model.describe(self.stats.player_stats(user),
-                                       self._live_progress(user))
+            with guard:   # jugando ahora: su parte de la sala; si no, solo Laplace
+                rows = self._live_rows() if self._live_progress(user) is not None else []
+            key = user.casefold()
+            d = next((r for r in rows if r["username"].casefold() == key), None) \
+                or win_model.describe(self.stats.player_stats(user), None)
         elif q in ("win_probability", "live_probabilities"):
             with guard:
-                rows = [{"color": pl["color"], **win_model.describe(
-                    self.stats.player_stats(pl["username"]),
-                    self._live_progress(pl["username"]) or 0.0)}
-                    for pl in self._live_players()]
+                rows = self._live_rows()
             mine = next((r for r in rows if r["username"] == user), None)
             d = {"results": rows,
                  "probability": mine["probability"] if mine else 0.0}

@@ -69,6 +69,9 @@ html, body { background: #03050c; }
   background: radial-gradient(ellipse 50% 60% at 50% 18%, rgba(110, 200, 255, .55), rgba(40, 110, 255, 0) 70%);
   animation: halo 1.7s ease-in-out infinite alternate; transition: opacity .5s ease; }
 #ship .flame.pod { height: calc(var(--u) * 180); }
+/* Llegada (ship.js → arrive): motores a tope mientras frena sobre el terreno de juego. */
+#ship-float.arriving #ship .flame { scale: 1 1.9; filter: brightness(1.4); }   /* `scale` se suma a la animación halo */
+#ship .flame { transition: opacity .5s ease, scale 1.2s ease-out, filter 1.2s ease-out; }
 #ship .flame b { position: absolute; left: 30%; top: 0; width: 40%; height: 92%; transform-origin: 50% 0;
   border-radius: 45% 45% 50% 50% / 12% 12% 88% 88%;
   background: linear-gradient(180deg, #fff 0%, #b9f2ff 14%, #4fb6ff 40%, rgba(40, 90, 255, .55) 70%, rgba(40, 90, 255, 0) 100%);

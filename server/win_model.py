@@ -8,7 +8,10 @@ Probabilidad de victoria de un jugador registrado.
   y la estimación converge a su tasa real a medida que juega; evita los
   extremos 0 % / 100 % con pocas partidas.
 * **En partida:** se combina con el progreso de sus 4 fichas según la
-  fórmula de SPEC.md §5: ``0.4 · tasa + 0.6 · progreso``.
+  fórmula de SPEC.md §5: ``puntaje = 0.4 · tasa + 0.6 · progreso``.
+  Como es una probabilidad de **ganar esta partida**, los puntajes de los
+  jugadores de la sala se normalizan para que sumen 100 %:
+  ``P(i) = puntaje(i) / Σ puntajes`` (``normalize``).
 """
 from __future__ import annotations
 
@@ -30,6 +33,18 @@ def win_probability(rate: float, progress: float | None = None) -> float:
     return W_HISTORY * rate + W_PROGRESS * max(0.0, min(1.0, progress))
 
 
+def normalize(rows: list[dict]) -> list[dict]:
+    """P(ganar) de cada jugador de una partida: su puntaje entre la suma de
+    todos (suman 100 %).  *rows*: salidas de ``describe`` con progreso."""
+    total = sum(r["score"] for r in rows)
+    for r in rows:
+        r["probability"] = r["score"] / total if total > 0 else 1 / len(rows)
+        r["method"] = (f"puntaje {r['score']:.1%} = 0.4 · {r['smoothed_rate']:.1%} (Laplace) "
+                       f"+ 0.6 · {r['live_progress']:.1%} (progreso); "
+                       f"P = {r['score']:.1%} / {total:.1%} (suma de la sala) = {r['probability']:.1%}")
+    return rows
+
+
 def describe(stats: dict, progress: float | None) -> dict:
     """Desglose completo para ``STATS_RESPONSE``/``player_probability``.
 
@@ -45,4 +60,5 @@ def describe(stats: dict, progress: float | None) -> dict:
                   f"(progreso en vivo) = {prob:.1%}")
     return {"username": stats["username"], "matches": matches, "wins": wins,
             "win_rate": stats["win_rate"], "smoothed_rate": rate,
-            "live_progress": progress, "probability": prob, "method": method}
+            "live_progress": progress, "score": prob, "probability": prob,
+            "method": method}

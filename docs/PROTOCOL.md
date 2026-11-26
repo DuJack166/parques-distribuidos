@@ -29,7 +29,8 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `ROOM_LEAVE` | `{}` | Sale de la sala (en partida cuenta como abandono). Responde `ROOM_LEFT` y `ROOMS_STATE`. |
 | `LOBBY_QUERY` | `{}` | Dentro de una sala: responde su `LOBBY_STATE`. |
 | `COLOR_SELECT` | `{color}` | Pre-sala: cambia a otro color libre. `color` ∈ `red, green, blue, yellow`. |
-| `GAME_START` | `{}` | Jugadores de la sala, con 2 a 4 jugadores. |
+| `GAME_START` | `{}` | Jugadores de la sala, con 2 a 4 jugadores. En salas **públicas** se rechaza (`ERROR`): se usa `READY_SET`. |
+| `READY_SET` | `{ready}` | Solo salas públicas, en la pre-sala: marca o quita «Listo para jugar». Con todos los humanos listos (y 2+ jugadores) empieza una cuenta regresiva de 5 s y llega `GAME_STARTED`. |
 | `SYNC_RESPONSE` | `{local_time}` | Respuesta a `SYNC_REQUEST` (epoch en segundos). |
 | `ROLL_DICE` | `{}` | Solo el jugador en turno (semáforo). En la fase `TIRO_INICIAL` lanza el dado inicial. |
 | `DRAG_MOVE` | `{token_index, origin, destination, dice_value}` | `dice_value` ∈ {d1, d2, d1+d2}. Cada dado se puede jugar por separado, salvo con la ficha que acaba de capturar usando un dado (`MOVE_OK.locked_token`). `origin = -1` se rechaza: las fichas salen de la cárcel automáticamente con pares (ver `DICE_RESULT.jail_result`). |
@@ -50,8 +51,8 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `ROOMS_STATE` | `{rooms:[{id, name, kind, count, max, players:[username], started, phase}]}`. Las 10 salas públicas; se difunde a los usuarios que están en el menú cada vez que una cambia. |
 | `ROOM_JOINED` | `{room:{id, kind, name, code, bots_allowed, bot_vote, host}, your_color, username, players, ai}`. `bot_vote: true` en salas públicas (Bots por votación). `host`: creador de la sala (primer humano; si sale pasa al siguiente) — en las privadas es quien maneja los Bots. `kind` ∈ `public, private, bots`; `code` solo en salas privadas. |
 | `ROOM_FAIL` | `{reason, locked?}`. `locked: true` indica partida en curso (sala bloqueada). También: sala llena, código inexistente, usuario ya sentado en otra sala. |
-| `ROOM_LEFT` | `{}` |
-| `LOBBY_STATE` | `{room, players:[{username,color,bot}], count, taken_colors, slots:[{color, username\|null, bot}], started, phase, bots, max_bots, min, max, vote}`. `vote`: la votación de Bots abierta (como `BOT_VOTE`) o `null`. `bot` ∈ `null, "normal", "hard"`. Se difunde a los jugadores de la sala (pre-sala en vivo). `phase` ∈ `LOBBY, SYNC, TIRO_INICIAL, JUEGO`. |
+| `ROOM_LEFT` | `{kicked?, reason?}`. `kicked: true` ⇒ el servidor lo sacó de la sala pública por no dar «Listo para jugar» en 1 minuto. |
+| `LOBBY_STATE` | `{room, players:[{username,color,bot}], count, taken_colors, slots:[{color, username\|null, bot}], started, phase, bots, max_bots, min, max, vote}`. `vote`: la votación de Bots abierta (como `BOT_VOTE`) o `null`. `ready` (solo salas públicas, si no `null`): `{players:[username listo], deadlines:{username: segundos que le quedan}, countdown: segundos para iniciar \| null, grace: 60, seconds: 5}`. `bot` ∈ `null, "normal", "hard"`. Se difunde a los jugadores de la sala (pre-sala en vivo). `phase` ∈ `LOBBY, SYNC, TIRO_INICIAL, JUEGO`. |
 | `PLAYER_JOINED` / `PLAYER_LEFT` | `{username, color, player_count?}` |
 | `GAME_STARTED` | `{players, ai}` |
 | `SYNC_REQUEST` | `{server_time}` |
@@ -66,10 +67,10 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `TURN_TIMEOUT` | `{color, username, seconds, phase}`. El jugador superó el límite del turno: a continuación el servidor juega por él **al azar** con los mensajes de siempre marcados con `auto: true` (`DICE_RESULT` si no había lanzado, `MOVE_OK` por cada dado, `CROWN_OK`; `INITIAL_DICE` si `phase: "initial"`) y termina con el `TURN_START` del siguiente jugador. |
 | `MOVE_FAIL` | `{reason}` |
 | `CROWN_OK` | `{success, color, username, token_index, positions}` |
-| `GAME_OVER` | `{winner, color, reason: "meta" \| "abandono", positions, bot_lines:[{username,color,text}]}`. Si no queda ningún humano la partida termina por abandono sin ganador. Luego la sala queda vacía (0/4) y los jugadores vuelven al menú con su sesión iniciada. |
-| `STATS_RESPONSE` | `{query_type, …resultados}`. `player_probability` → `{username, matches, wins, win_rate, smoothed_rate, live_progress, probability, method}`; `registered_users` → `{results:[username]}`; usuario inexistente → `{error}`. |
+| `GAME_OVER` | `{winner, color, reason: "meta" \| "abandono", positions, bot_lines:[{username,color,text}]}`. Si no queda ningún humano la partida termina por abandono sin ganador (en el historial se guarda el Bot más adelantado como ganador: el abandono cuenta como derrota). Luego la sala queda vacía (0/4) y los jugadores vuelven al menú con su sesión iniciada. |
+| `STATS_RESPONSE` | `{query_type, …resultados}`. `player_probability` → `{username, matches, wins, win_rate, smoothed_rate, live_progress, score, probability, method}`; `live_probabilities` → `{results:[…, color], probability}`. En partida, `score = 0.4·tasa + 0.6·progreso` y `probability = score / Σ scores de la sala` (suman 100 %); `registered_users` → `{results:[username]}`; usuario inexistente → `{error}`. |
 | `RECOMMENDATION` | **Privado**, solo al humano en turno: `{seq, token_index, origin, destination, dice_value, plan:[…], category, label, reason, summary, risk_level, risk_text, metrics:{captured, risk_before, risk_after, risk_hits, capture_chance_next, steps, safe}, options:[{rank, summary, delta, risk_after}], margin, alternatives, engine, ai:{enabled, provider, model, pending}}`. `reason`: consejo corto sin números de casilla (p. ej. «Usa el 3 con la ficha 1 para llevarla al seguro.»); `risk_level` ∈ `ninguno, bajo, medio, alto`. `DICE_RESULT.recommendation` y `MOVE_OK.recommendation` solo llevan avisos públicos (cárcel, coronar, sin jugadas) o `null`. |
-| `AI_EXPLANATION` | `{seq, text \| null, source}`. Consejo reescrito por la IA generativa para la recomendación `seq` (sin casillas ni porcentajes); `text: null` ⇒ queda el consejo del motor. |
+| `AI_EXPLANATION` | `{seq, text \| null, source}`. Justificación («¿Por qué?») redactada por la IA generativa para la recomendación `seq`: compara la jugada elegida con las opciones descartadas (`RECOMMENDATION.options`), sin casillas, porcentajes ni cifras ajenas. El cliente la muestra debajo del consejo; `text: null` ⇒ solo queda el consejo del motor. |
 | `BOT_VOTE` | `{id, status, proposer, difficulty, yes:[username], no:[username], needed, voters, seconds_left, reason}`. `status` ∈ `open, approved, rejected, expired, cancelled`. `needed` = mayoría de los humanos presentes (`voters // 2 + 1`). Con `approved` entra un Bot en el primer color libre (luego llega `LOBBY_STATE`). |
 | `CHAT_MSG` | `{id, username, color, text, kind: "human" \| "bot", ts}` |
 | `ERROR` | `{reason}` (por ejemplo, `"Bloqueado por semáforo: no es tu turno"`) |
@@ -77,7 +78,7 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 ## 4. Flujo de una partida
 1. La pestaña abre el socket y envía `AUTH_REGISTER` o `AUTH_LOGIN` (con el token guardado entra sola). El servidor responde `AUTH_OK` y `ROOMS_STATE`.
 2. Desde el menú: `ROOM_JOIN` (pública o privada con código) o `ROOM_CREATE` (privada o con Bots). El servidor responde `ROOM_JOINED` y difunde `LOBBY_STATE` en la sala y `ROOMS_STATE` a quienes están en el menú. En la pre-sala: `COLOR_SELECT`, `BOT_ADD`.
-3. `GAME_START` (con 2 a 4 jugadores) produce `GAME_STARTED` y bloquea la sala.
+3. `GAME_START` (con 2 a 4 jugadores; en las salas públicas, `READY_SET` de todos y 5 s de cuenta regresiva) produce `GAME_STARTED` y bloquea la sala.
 4. Berkeley: `SYNC_REQUEST`, `SYNC_RESPONSE` y `SYNC_RESULT` (reloj maestro externo NTP/HTTP).
 5. Fase `TIRO_INICIAL` (interactiva): `TURN_START{phase:"initial"}` habilita con el semáforo a un jugador a la vez (orden de asientos rojo, amarillo, azul, verde); ese jugador envía `ROLL_DICE` y todos reciben `INITIAL_DICE`. Si hay empate en el mayor puntaje, `INITIAL_TIE` y solo los empatados relanzan (`round` + 1). Al haber ganador: `TURN_ORDER`, `BOARD_STATE` y `TURN_START{phase:"game"}` para el ganador (3 intentos para sacar pares).
 6. Turno: `ROLL_DICE`, `DICE_RESULT`, después `DRAG_MOVE` y `MOVE_OK` por cada dado, y `TURN_START` del siguiente jugador.

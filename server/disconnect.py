@@ -40,6 +40,7 @@ class DisconnectMixin:
             if not self.game_started:
                 if humans == 0:
                     self.bots.clear()   # sala sin humanos: los Bots se van
+                self._ready_check(broadcast=False)
                 self._bcast_lobby()
                 if not session.get("bot"):
                     self._vote_check()  # recalcula la mayoría (o la cancela)
@@ -51,7 +52,12 @@ class DisconnectMixin:
                 # Queda un solo jugador, o solo Bots: fin por abandono
                 winner = remaining[0]["username"] \
                     if len(remaining) == 1 and humans else None
-                self._finish_game(winner, reason="abandono")
+                # Sin humanos: el Bot más adelantado queda como ganador en el
+                # historial (los humanos que se fueron suman una derrota).
+                leader = None if winner or not remaining else max(
+                    remaining, key=lambda pl: self.stats._compute_progress(
+                        self.engine.get_positions(pl["color"]), pl["color"]))["username"]
+                self._finish_game(winner, reason="abandono", record_as=leader)
                 return
             if self.phase == PHASE_INITIAL:
                 self._initial_on_leave(color, was_turn)

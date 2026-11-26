@@ -1,6 +1,7 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 // client_web/rooms.js – Submenú «Jugar»: salas públicas en vivo, sala privada con código,
-// partida con Bots y la pre-sala (elegir color, ver jugadores, iniciar).
+// partida con Bots y la pre-sala (elegir color, ver jugadores, iniciar; en las públicas,
+// «Listo para jugar»: ready.js).
 // El servidor decide todo (ROOMS_STATE, ROOM_JOINED / ROOM_FAIL, LOBBY_STATE); aquí solo se pinta.
 "use strict";
 
@@ -73,6 +74,7 @@ const Rooms = {
     const list = (st.players || []).map(p => `<li>${dot(p.color)}<b>${esc(p.username)}</b>
       ${p.bot ? `<span class="botchip">${Icons.svg("bot")}${BOT_LEVEL[p.bot] || p.bot}</span>` : ""}
       <span class="muted">${COLOR_ES[p.color]}</span>${p.username === S.myUser ? '<span class="you">tú</span>' : ""}
+      ${Ready.badge(p.username, p.bot)}
       ${p.bot && Bots.canManage(room) ? `<button class="ghost small bot-x" data-bot-remove="${p.color}" title="Quitar Bot" aria-label="Quitar Bot">${Icons.svg("close")}</button>` : ""}</li>`);
     // Siempre 4 filas (ocupadas o libres): los botones no se mueven al entrar alguien
     $("player-list").innerHTML = list.concat(
@@ -113,7 +115,9 @@ App.handlers.LOBBY_STATE = p => {
   if (p.room) S.room = p.room;
   const me = S.players.find(x => x.username === S.myUser);
   if (me) S.myColor = me.color;
+  Ready.update(p);           // antes de pintar: las marcas de «Listo» van en la lista
   Rooms.renderRoom(p);
+  Ready.render();
 };
 Nav.enter.public = () => { Rooms.renderGrid(); App.send("ROOMS_QUERY"); };
 

@@ -232,7 +232,10 @@ class TestFullGame:
         human.stop()
         assert wait_for(lambda: not room.game_started)
         assert wait_for(lambda: room.bots.count() == 0)
-        assert server.stats.match_history("Juan") == []   # sin ganador no se guarda
+        # sin humanos: se guarda con el Bot como ganador (el abandono es derrota)
+        assert wait_for(lambda: server.stats.match_history("Juan"))
+        (row,) = server.stats.match_history("Juan")
+        assert row["won"] is False and server.stats.player_stats("Juan")["wins"] == 0
 
     def test_bots_answer_human_chat(self, server, room, human):
         add_bot(human, "green", "hard", 1)

@@ -5,7 +5,8 @@ Verifica que 2 clientes pueden:
   1. Conectarse al servidor TCP.
   2. Registrarse (AUTH_REGISTER → AUTH_OK) y entrar a una sala pública
      (ROOM_JOIN → ROOM_JOINED) eligiendo color (COLOR_SELECT).
-  3. Iniciar la partida (GAME_START → GAME_STARTED).
+  3. Iniciar la partida: en la sala pública cada uno da «Listo para jugar»
+     (READY_SET) y tras la cuenta regresiva llega GAME_STARTED.
   4. Sincronizar relojes con Berkeley (SYNC_REQUEST → SYNC_RESULT).
   5. Jugar la fase interactiva de dado inicial: cada jugador lanza en
      su turno de semáforo (INITIAL_DICE, TURN_ORDER).
@@ -40,9 +41,14 @@ class NetworkClient(_DesktopClient):
         for mtype, payload in (
                 ("AUTH_REGISTER", {"username": username, "password": password}),
                 ("ROOM_JOIN", {"room_id": "public-1"}),
-                ("COLOR_SELECT", {"color": color})):
+                ("COLOR_SELECT", {"color": color}),
+                ("READY_SET", {"ready": True})):
             self._send(self._make_msg(mtype, payload))
         self._seated.wait(5)     # sentado con su color, o rechazado
+
+    def request_start(self):
+        """Sala pública: no hay «Iniciar partida»; ya dio «Listo» al entrar
+        y la partida arranca sola cuando todos lo están."""
 
     def _handle(self, msg):
         payload = msg.get("payload") or {}
@@ -99,9 +105,10 @@ def _play_initial_roll(c1, c2, msgs1, timeout=12.0) -> bool:
 # ─── Fixture: servidor + 2 clientes ────────────────────────────────
 
 @pytest.fixture()
-def server_and_clients():
+def server_and_clients(monkeypatch):
     """Levanta un servidor TCP en un hilo daemon y devuelve
     ``(server, client1, client2, port)``."""
+    monkeypatch.setattr("server.ready.COUNTDOWN_S", 0.2)   # cuenta regresiva corta
     port = _free_port()
     srv = ParquesServer(host="127.0.0.1", port=port)
 

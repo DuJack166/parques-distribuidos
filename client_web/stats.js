@@ -77,13 +77,15 @@ const Stats = {
         <p class="small mt"><b>Cálculo:</b> ${esc(p.method)}</p>
         <p class="muted small mt">Suavizado de Laplace: (victorias + 1) / (partidas + 2). Un jugador nuevo
           parte de 50 % y la estimación se ajusta con cada partida.${live
-          ? " Está jugando ahora: se combina con el progreso de sus fichas (SPEC §5)." : ""}</p>`;
+          ? " Está jugando ahora: su puntaje (0.4 · tasa + 0.6 · progreso de sus fichas) se divide entre la suma de los puntajes de la sala, así las probabilidades de todos suman 100 %." : ""}</p>`;
     },
     live_probabilities(p) {
       const rows = (p.results || []).map(r => `<div class="prob">${dot(r.color)}<b>${esc(r.username)}</b>
         <div class="bar"><i style="width:${pct(r.probability)};background:${COLORS[r.color]}"></i></div>
         <span>${pct(r.probability)}</span></div>`).join("");
-      return rows && rows + '<p class="muted small">P(ganar) = 0.4 · tasa histórica (Laplace) + 0.6 · progreso de las 4 fichas</p>';
+      return rows && rows + `<p class="muted small">Puntaje = 0.4 · tasa histórica (Laplace) + 0.6 · progreso de sus 4 fichas
+        (cuánto del camino de la Salida a la Meta llevan, en promedio). P(ganar) = puntaje / suma de los puntajes de la sala:
+        entre todos suman 100 %. Al inicio, sin progreso, solo cuenta el historial.</p>`;
     },
   },
 };

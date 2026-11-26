@@ -1,7 +1,9 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 // client_web/recommend.js – Tarjeta del recomendador (motor Expecti-Maxⁿ + IA generativa).
-// Consejo corto y nivel de riesgo; la jugada viene del motor (RECOMMENDATION, privado).
-// La IA generativa solo reescribe el consejo (AI_EXPLANATION); si no llega, queda el del motor.
+// Consejo corto y nivel de riesgo; la jugada viene del motor (RECOMMENDATION, privado) y se
+// muestra al instante.  Si hay IA generativa, su justificación (AI_EXPLANATION: por qué esta
+// jugada y no las otras que el motor descartó) aparece debajo como «¿Por qué?» cuando llega;
+// no hay espera visible: si no llega, solo queda el consejo del motor.
 "use strict";
 
 const Rec = {
@@ -22,17 +24,20 @@ const Rec = {
     const risk = $("rec-risk");
     risk.innerHTML = can ? Icons.svg(rec.risk_level === "ninguno" ? "shield" : "warn") + esc(rec.risk_text || "") : "";
     risk.className = "chip " + (Rec.RISK_CLASS[rec.risk_level] || "");
-    $("rec-source").textContent = can && (rec.ai || {}).pending ? "IA redactando…" : "";
+    $("rec-source").textContent = "";
+    $("rec-why").hidden = true;                 // la justificación es de esta jugada: llega después
   },
 
-  // Consejo redactado por la IA generativa para la recomendación vigente
+  // «¿Por qué?»: justificación de la IA generativa para la recomendación vigente
   explain(p) {
-    if (!Rec.current || p.seq !== Rec.current.seq) return;
-    if (!p.text) { $("rec-source").textContent = ""; return; }
-    $("rec-text").textContent = p.text;
+    if (!Rec.current || p.seq !== Rec.current.seq || !p.text) return;
     const who = {gemini: "Gemini", openai: "OpenAI"}[p.source] || "IA";
-    $("rec-source").textContent = `Redactado por ${who}`;
-    $("rec-source").title = "Redactado por IA; la jugada la eligió el motor del juego";
+    $("rec-why-text").textContent = p.text;
+    $("rec-why-tag").textContent = `¿Por qué? · ${who}`;
+    const why = $("rec-why");
+    why.title = `Razones redactadas por ${who} con los datos del motor; la jugada la eligió el motor del juego`;
+    why.hidden = false;
+    why.classList.remove("arrive"); void why.offsetWidth; why.classList.add("arrive");
   },
 
   apply() {

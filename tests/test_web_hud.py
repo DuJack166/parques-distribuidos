@@ -143,3 +143,21 @@ def test_how_to_play_covers_the_real_rules_without_emojis():
 def test_howto_files_stay_under_250_lines_with_ai_header(name):
     text = _read(name)
     assert len(text.splitlines()) < 250 and "asistencia de IA" in text.splitlines()[0]
+
+
+def test_ai_why_is_shown_below_the_engine_advice_without_waiting():
+    rec, markup = (open(f"client_web/{n}", encoding="utf-8").read() for n in ("recommend.js", "hud_markup.js"))
+    assert 'id="rec-why"' in markup and "hidden" in markup[markup.index('id="rec-why"'):][:60]
+    assert "IA redactando" not in rec                          # sin espera visible
+    explain = rec[rec.index("  explain(p) {"):rec.index("  apply() {")]
+    assert '$("rec-text")' not in explain                     # no reemplaza el consejo del motor
+    assert '$("rec-why-text").textContent = p.text' in explain and "¿Por qué? · ${who}" in explain
+
+
+def test_public_lobby_uses_ready_and_the_ship_arrives():
+    html, ready, ship = (open(f"client_web/{n}", encoding="utf-8").read() for n in ("index.html", "ready.js", "ship.js"))
+    assert 'id="btn-ready"' in html and 'id="ready-cd"' in html and "/static/ready.js" in html
+    assert 'App.send("READY_SET", {ready: !Ready.mine()})' in ready
+    assert "Nav.notice(\"Saliste de la sala\"" in ready              # aviso al ser sacado
+    assert 'after("GAME_STARTED", () => { Ship.reset(); Ship.arrive(); });' in ship
+    assert len(ready.splitlines()) < 250 and "asistencia de IA" in ready.splitlines()[0]

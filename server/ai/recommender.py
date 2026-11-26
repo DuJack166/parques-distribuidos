@@ -82,7 +82,9 @@ def _option_payload(state, color, best: Option, o: Option, rank: int,
             "moves": _moves_payload(o.plan),
             "delta": round(best.value - o.value, 1) if comparable else None,
             "risk_after": explain.pct(m["risk_after"]),
-            "captured": m["captured"], "safe": m["safe"]}
+            "risk_level": explain.risk_level(m["risk_after"]),
+            "captured": m["captured"], "safe": m["safe"],
+            "crowned": m["crowned"]}
 
 
 def build(state: GameState, color: str, result: SearchResult,
@@ -146,12 +148,24 @@ def recommend(state: GameState, color: str, dice, remaining=None,
 
 
 def facts_for_llm(rec: dict) -> dict:
-    """Datos que recibe el modelo de lenguaje: el consejo ya decidido por
-    el motor, sin números de casilla ni porcentajes (solo fichas y dados)."""
+    """Datos que recibe el modelo de lenguaje para justificar la jugada: la
+    que eligió el motor y las mejores que descartó, cada una con lo que logra
+    (capturar, coronar, quedar en seguro) y el riesgo que deja.  Sin números
+    de casilla ni porcentajes: solo fichas, dados y niveles de riesgo."""
+    m = rec["metrics"]
     return {
-        "consejo": rec["reason"],
-        "tipo_de_jugada": rec["label"],
-        "riesgo_tras_la_jugada": rec["risk_level"],
-        "fichas_y_dados": [{"ficha": m["token_index"] + 1,
-                            "dado": m["dice_value"]} for m in rec["plan"]],
+        "jugada_elegida": {
+            "consejo": rec["reason"],
+            "tipo_de_jugada": rec["label"],
+            "captura": bool(m["captured"]), "corona": bool(m["crowned"]),
+            "queda_en_seguro": m["safe"],
+            "riesgo_despues": rec["risk_level"],
+            "fichas_y_dados": [{"ficha": mv["token_index"] + 1,
+                                "dado": mv["dice_value"]} for mv in rec["plan"]],
+        },
+        "otras_opciones": [
+            {"jugada": o["summary"], "captura": bool(o["captured"]),
+             "corona": bool(o.get("crowned")), "queda_en_seguro": o["safe"],
+             "riesgo_despues": o["risk_level"]}
+            for o in rec.get("options", [])],
     }

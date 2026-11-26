@@ -65,6 +65,7 @@ const RULES = [
   {id: "herramientas", tab: "Herramientas", icon: "aiCore", cards: [
     ["aiCore", "Recomendador IA",
       `<p>En tu turno sugiere una jugada, explica por qué y su nivel de riesgo (ninguno, bajo, medio o alto).
+        Si la IA (Gemini) está activa, debajo aparece «¿Por qué?»: compara esa jugada con las otras que se descartaron.
         Una línea punteada la señala en el tablero y «Aplicar jugada» la hace por ti. Es un consejo: tú decides.</p>`],
     ["tap", "Mover las fichas",
       `<ul><li><b>Clic / Toque</b> (predeterminado): toca tu ficha, se encienden sus casillas destino con el dado que usa

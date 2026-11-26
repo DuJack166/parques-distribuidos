@@ -7,10 +7,12 @@
    (``server.ai.recommender``) fuera del candado de la partida.
 2. El resultado se envía como ``RECOMMENDATION`` **solo** al jugador
    humano en turno, con una explicación técnica inmediata.
-3. Si hay proveedor de IA generativa, se pide una redacción natural
-   (una por tiro, para no gastar API) y, si llega a tiempo y la jugada
-   sigue vigente, se envía ``AI_EXPLANATION``.  La IA nunca cambia la
-   jugada ni sus cifras; si falla, queda la explicación técnica.
+3. Si hay proveedor de IA generativa, se le piden las razones de la
+   jugada frente a las opciones que el motor descartó (una vez por tiro,
+   para no gastar API) y, si llega a tiempo y la jugada sigue vigente,
+   se envía ``AI_EXPLANATION``; el cliente la muestra como «¿Por qué?»
+   debajo del consejo, que ya estaba visible.  La IA nunca cambia la
+   jugada ni sus cifras; si falla, solo queda el consejo del motor.
 """
 from __future__ import annotations
 

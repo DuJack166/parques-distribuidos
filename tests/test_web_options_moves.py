@@ -20,8 +20,9 @@ def test_options_view_shares_audio_and_move_controls_with_the_game():
     html, hooks, hud = _read("index.html"), _read("audio_hooks.js"), _read("hud_markup.js")
     opts = html[html.index('id="view-options"'):html.index('data-go="menu"><span data-icon="back">', html.index('id="view-options"'))]
     assert "Próximamente" not in html
-    for key in ("music", "sfx", "mute"):
+    for key in ("music", "sfx"):
         assert f'data-audio="{key}"' in opts and f'data-audio="{key}"' in hud
+    assert 'data-audio="mute"' not in opts and 'data-audio="mute"' in hud   # Opciones sin «Silenciar todo»
     assert 'data-move-slot="move-seg-menu"' in opts and 'data-move-slot="move-seg-game"' in hud
     assert 'querySelectorAll("[data-audio]")' in hooks and 'Sound.set("mute", el.checked)' in hooks
 

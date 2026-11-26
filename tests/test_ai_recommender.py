@@ -85,7 +85,11 @@ class TestPayload:
         facts = facts_for_llm(rec)
         allowed = numbers_in(json.dumps(rec, ensure_ascii=False))
         assert numbers_in(json.dumps(facts, ensure_ascii=False)) <= allowed | {"36"}
-        assert facts["consejo"] == rec["reason"]
+        assert facts["jugada_elegida"]["consejo"] == rec["reason"]
+        assert len(facts["otras_opciones"]) == len(rec["options"]) > 0     # para comparar
+        for o in facts["otras_opciones"]:
+            assert o["riesgo_despues"] in ("ninguno", "bajo", "medio", "alto")
+            assert set(o) == {"jugada", "captura", "corona", "queda_en_seguro", "riesgo_despues"}
         assert "%" not in json.dumps(facts) and "casilla" not in json.dumps(facts)
 
 

@@ -2,7 +2,9 @@
 # server/game_setup.py – Inicio de partida (Berkeley + dado inicial), fin y estadísticas.
 """Mixin de ``ParquesServer`` con el ciclo de vida de la partida:
 
-* ``GAME_START`` validado (2-4 jugadores) y bloqueo del lobby.
+* ``GAME_START`` validado (2-4 jugadores) y bloqueo del lobby.  En las
+  salas públicas no se acepta: la partida inicia sola cuando todos dan
+  «Listo para jugar» (``ready``).
 * Sincronización de relojes con el Algoritmo de Berkeley usando un
   reloj maestro externo (NTP / HTTP, ver ``sync_berkeley``).
 * Arranque de la fase interactiva de dado inicial (``initial_roll``).
@@ -31,22 +33,30 @@ class GameSetupMixin:
     # ── GAME_START ──────────────────────────────────────────────────
 
     def _on_game_start(self, session: dict) -> None:
+        if self._needs_ready and not session.get("bot"):
+            self._send(session, make_msg("ERROR", {"reason":
+                "En las salas públicas la partida inicia cuando todos dan «Listo para jugar»"}))
+            return
+        self._start_game(session)
+
+    def _start_game(self, session: dict | None) -> None:
+        """Inicia la partida (*session* = quien la pidió, o ``None`` si la
+        inició la cuenta regresiva de una sala pública)."""
+        def error(reason: str) -> None:
+            msg = make_msg("ERROR", {"reason": reason})
+            self._send(session, msg) if session else self._bcast(msg)
+
         with self._state_lock:
-            if self.game_started or session.get("bot"):
-                self._send(session, make_msg("ERROR", {
-                    "reason": "La partida ya inició"}))
-                return
+            if self.game_started or (session and session.get("bot")):
+                return error("La partida ya inició")
             if self.bots.pending():
-                self._send(session, make_msg("ERROR", {
-                    "reason": "Espera un momento: un Bot se está conectando"}))
-                return
+                return error("Espera un momento: un Bot se está conectando")
             try:
                 self.turns.start_game()
             except ValueError:
-                self._send(session, make_msg("ERROR", {
-                    "reason": "Se requieren mínimo 2 jugadores para iniciar"}))
-                return
+                return error("Se requieren mínimo 2 jugadores para iniciar")
             self.game_started, self.phase = True, "SYNC"
+            self._ready_reset()
             self._vote_cancel("La partida inició")
             # Participantes fijados al iniciar: quien abandone también
             # queda registrado en el historial (cuenta como derrota).
@@ -144,15 +154,19 @@ class GameSetupMixin:
 
     # ── Fin de partida ──────────────────────────────────────────────
 
-    def _finish_game(self, winner: str | None, reason: str = "meta") -> None:
+    def _finish_game(self, winner: str | None, reason: str = "meta",
+                     record_as: str | None = None) -> None:
+        """*record_as*: ganador que se guarda en el historial cuando la
+        partida termina sin ganador visible (todos los humanos se fueron y
+        quedan Bots): así el abandono cuenta como derrota."""
         with self._state_lock:
             players = self.turns.get_players()
             color = next((p["color"] for p in players
                           if p["username"] == winner), None)
             participants = getattr(self, "_match_players", None) or players
-            if winner:
+            if winner or record_as:
                 try:
-                    self.stats.save_match(winner, participants)
+                    self.stats.save_match(winner or record_as, participants)
                 except Exception:
                     log.exception("No se pudo guardar la partida")
             log.info("Fin de partida: ganador=%s (%s)", winner, reason)

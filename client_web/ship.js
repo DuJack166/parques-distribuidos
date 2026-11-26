@@ -4,6 +4,8 @@
 //   fase 1 (0–25 %) intacta · fase 2 (25–60 %) grietas, humo y chispas ·
 //   fase 3 (60–99 %) trozos de ala al vacío, turbinas fallando, alarma ·
 //   fase 4 (victoria) escape.js.
+// Al iniciar la partida la nodriza llega desde el fondo del espacio con los motores a tope,
+// frena sobre el terreno de juego, se asienta con un pequeño rebote y luego aparece el HUD.
 // Solo escucha los mensajes que ya recibe el cliente: no toca la lógica del juego.
 "use strict";
 
@@ -68,6 +70,25 @@ const Ship = {
     if (Fx.shakeAnim) Fx.shakeAnim.cancel();
     TokenAnim.reset(); Escape.reset();
     this.setDamage(0);
+  },
+
+  /** Llegada de la nave con el mapa (GAME_STARTED): ≈2.4 s, solo transform/opacity. */
+  arrive() {
+    const col = $("board-col"), hud = $("panel");
+    if (Fx.reduced) {
+      [col, hud].forEach(el => el.animate([{opacity: 0}, {opacity: 1}], {duration: 300}));
+      return;
+    }
+    this.root.classList.add("arriving");
+    const a = col.animate([
+      // Cada tramo con su curva: largo frenado al bajar, rebote corto al asentarse.
+      {transform: "translate3d(0,-115vh,0) scale(.22) rotate(-7deg)", opacity: 0, offset: 0, easing: "cubic-bezier(.16,.5,.28,1)"},
+      {transform: "translate3d(0,5vh,0) scale(1.035) rotate(.8deg)", opacity: 1, offset: 0.68, easing: "cubic-bezier(.4,0,.4,1)"},
+      {transform: "translate3d(0,-1.2vh,0) scale(.995) rotate(-.2deg)", offset: 0.86, easing: "cubic-bezier(.4,0,.2,1)"},
+      {transform: "none", opacity: 1, offset: 1}], {duration: 2400, easing: "linear"});
+    hud.animate([{opacity: 0}, {opacity: 0, offset: 0.6}, {opacity: 1}], {duration: 2700, easing: "ease-out"});
+    this.later(() => Fx.shake(0.9), 1630);        // toca el terreno: un golpe seco
+    a.onfinish = () => this.root.classList.remove("arriving");
   },
 
   /** Tras cada mensaje del servidor: el daño solo crece (la nave no se repara). */
@@ -144,7 +165,7 @@ const Ship = {
     const prev = H[type];
     H[type] = p => { if (prev) prev(p); fn(p); };
   };
-  after("GAME_STARTED", () => Ship.reset());
+  after("GAME_STARTED", () => { Ship.reset(); Ship.arrive(); });
   after("MOVE_OK", p => { if (p.captured) Ship.hit(); });
   after("MOVE_FAIL", () => TokenAnim.releaseHolds());
   after("ERROR", () => TokenAnim.releaseHolds());

@@ -9,6 +9,7 @@
   cada color; el concentrador actualiza el listado de salas públicas.
 * Nombres únicos en la sala sin distinguir mayúsculas (``TurnManager``).
 * Sala bloqueada mientras haya una partida en curso.
+* Salas públicas: «Listo para jugar» y cuenta regresiva (``ready``).
 * Bots: ``BOT_ADD`` / ``BOT_REMOVE`` (1 a 3, con dificultad) solo en las
   salas que los admiten (``allow_bots``: «Jugar con Bots» y salas
   privadas, donde solo el creador —``host``— los añade o quita); en las
@@ -71,7 +72,7 @@ class LobbyMixin:
                 "started": self.game_started, "phase": self.phase,
                 "bots": sum(1 for p in players if p["bot"]),
                 "max_bots": MAX_BOTS, "min": 2, "max": 4,
-                "vote": self._vote_payload()}
+                "vote": self._vote_payload(), "ready": self._ready_payload()}
 
     def _bcast_lobby(self) -> None:
         self._bcast(make_msg("LOBBY_STATE", self.lobby_state()))
@@ -132,6 +133,7 @@ class LobbyMixin:
         self._bcast(make_msg("PLAYER_JOINED", {
             "username": user, "color": color,
             "player_count": self.turns.player_count()}))
+        self._ready_check(broadcast=False)   # el nuevo aún no está listo
         self._bcast_lobby()
         if not ticket:
             self._vote_check()          # cambia la mayoría necesaria

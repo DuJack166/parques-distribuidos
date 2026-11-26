@@ -107,3 +107,23 @@
   #topbar { flex-wrap: wrap; padding: 8px 12px; } #topbar .brand { width: 100%; }
   .hero-actions button { width: 100%; }
 }
+
+/* ── Pre-sala pública: «Listo para jugar» (ready.js) ─────────────── */
+.ready-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.ready-btn .ico, .ready-btn svg { width: 18px; height: 18px; }
+.ready-btn.is-ready { background: rgba(34, 197, 94, .16); color: #bbf7d0; box-shadow: inset 0 0 0 1px rgba(74, 222, 128, .55); }
+.ready-chip { display: inline-flex; align-items: center; gap: 4px; margin-left: 8px; padding: 1px 8px; border-radius: 999px;
+  font-size: 11px; font-weight: 700; color: var(--muted); border: 1px solid rgba(148, 163, 184, .3); white-space: nowrap; }
+.ready-chip svg { width: 12px; height: 12px; }
+.ready-chip.on { color: #86efac; border-color: rgba(74, 222, 128, .5); background: rgba(34, 197, 94, .12); }
+.ready-chip.wait { color: #fcd34d; border-color: rgba(251, 191, 36, .5); font-variant-numeric: tabular-nums; }
+#sala-hint.urgent { color: #fca5a5; font-weight: 700; }
+.ready-cd { position: fixed; inset: 0; z-index: 60; display: grid; place-content: center; justify-items: center; gap: 6px;
+  pointer-events: none; background: radial-gradient(circle at 50% 50%, rgba(6, 9, 28, .86), rgba(4, 6, 20, .55) 55%, rgba(4, 6, 20, .25)); }
+.ready-cd .cd-kicker { font: 600 13px var(--hud, system-ui); letter-spacing: 3px; text-transform: uppercase; color: #a5f3fc; }
+.ready-cd b { font: 800 clamp(96px, 18vw, 180px)/1 var(--display, system-ui); color: #fff;
+  text-shadow: 0 0 30px rgba(103, 232, 249, .8), 0 0 80px rgba(167, 139, 250, .6); font-variant-numeric: tabular-nums; }
+.ready-cd b.go { font-size: clamp(48px, 9vw, 96px); color: #fde68a; }
+.ready-cd b.pop { animation: cd-pop .9s cubic-bezier(.16, 1, .3, 1) both; }
+@keyframes cd-pop { from { transform: scale(1.6); opacity: 0; } 30% { opacity: 1; } to { transform: scale(1); opacity: .92; } }
+@media (prefers-reduced-motion: reduce) { .ready-cd b.pop { animation: none; } }

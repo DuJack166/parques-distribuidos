@@ -192,3 +192,16 @@ class TestGuard:
         assert guard.clean_chat("  hola   mira https://x.y/z  ") == "hola mira"
         assert guard.clean_chat("\x00  ") is None
         assert len(guard.clean_chat("a " * 400)) <= 201
+
+
+def test_prompt_asks_for_why_against_discarded_options():
+    """La IA no reescribe el consejo: explica por qué es mejor que las descartadas."""
+    from server.llm import prompts
+    system = prompts.EXPLAIN_SYSTEM
+    assert "POR QUÉ" in system and "otras_opciones" in system and "jugada_elegida" in system
+    assert "no propongas una jugada distinta" in system and "no inventes cifras" in system
+    text = "Así capturas sin quedar expuesto; mover la ficha 2 con el 3 te dejaría con riesgo alto."
+    facts = {"jugada_elegida": {"consejo": "Usa el 5 con la ficha 1 para capturar.",
+                                "fichas_y_dados": [{"ficha": 1, "dado": 5}]},
+             "otras_opciones": [{"jugada": "el 3 con la ficha 2", "riesgo_despues": "alto"}]}
+    assert guard.check_explanation(text, facts) == text        # compara sin repetir la jugada

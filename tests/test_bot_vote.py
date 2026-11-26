@@ -4,6 +4,7 @@
 (más de la mitad) entra **un** Bot; otro Bot exige otra votación."""
 from __future__ import annotations
 
+import threading
 from unittest.mock import patch
 
 import pytest
@@ -131,11 +132,17 @@ class TestLifecycle:
         cast(hub, b, v["id"])
         assert "terminó" in last(b, "ERROR")["reason"]
 
-    def test_starting_the_game_cancels_the_vote(self, hub, added):
+    def test_starting_the_game_cancels_the_vote(self, hub, added, monkeypatch):
+        monkeypatch.setattr("server.ready.COUNTDOWN_S", 0.01)
         a, b = enter(hub, "Ana"), enter(hub, "Beto")
         propose(hub, a)
-        with patch("server.game_setup.threading.Thread"):
-            send(hub, a, "GAME_START")
+        with patch("server.room.GameRoom._startup_seq"):     # sin Berkeley real
+            send(hub, a, "READY_SET", {"ready": True})
+            send(hub, b, "READY_SET", {"ready": True})
+            for _ in range(200):
+                if a["room"].game_started:
+                    break
+                threading.Event().wait(0.01)
         assert votes(b)[-1]["status"] == "cancelled"
 
 

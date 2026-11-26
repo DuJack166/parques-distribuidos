@@ -2,9 +2,10 @@
 # server/llm/guard.py – Validación de las respuestas del modelo de lenguaje.
 """Filtros para que la IA generativa no altere los cálculos del motor.
 
-* ``check_explanation``: acepta el texto solo si **todas** sus cifras
-  aparecen en los datos enviados por el motor y no habla de números de
-  casilla ni porcentajes; si no, queda el consejo del motor.
+* ``check_explanation``: acepta la justificación solo si **todas** sus
+  cifras aparecen en los datos enviados por el motor (así no inventa
+  fichas, dados ni jugadas) y no habla de números de casilla ni
+  porcentajes; si no, se muestra solo el consejo del motor.
 * ``clean_chat``: recorta y limpia mensajes de chat.
 """
 from __future__ import annotations
@@ -41,14 +42,12 @@ def clean_text(text: str, max_chars: int = 320, max_sentences: int = 2) -> str:
 
 
 def check_explanation(text: str, facts: dict) -> str | None:
-    """Explicación limpia o ``None`` si es vacía o trae cifras ajenas."""
+    """Justificación limpia o ``None`` si es vacía o trae cifras ajenas."""
     clean = clean_text(text)
     if len(clean) < 12 or _SQUARE.search(clean):
         return None
     allowed = numbers_in(json.dumps(facts, ensure_ascii=False))
-    used = numbers_in(clean)
-    tokens = {str(m["ficha"]) for m in facts.get("fichas_y_dados", [])}
-    if not used <= allowed or not tokens <= used:   # inventa o omite fichas
+    if not numbers_in(clean) <= allowed:   # inventa fichas, dados o cifras
         return None
     return clean
 

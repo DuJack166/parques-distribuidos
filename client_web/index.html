@@ -160,6 +160,7 @@
         </div>
         <p id="sala-hint" class="muted small"></p>
         <button id="btn-start" class="primary off" aria-disabled="true">Iniciar Partida</button>
+        <button id="btn-ready" class="primary ready-btn" type="button" hidden><span data-icon="check"></span><span>Listo para jugar</span></button>
         <button id="btn-leave-room" class="back back-exit" type="button"><span data-icon="logout"></span><span>Salir de la sala</span></button>
       </div>
     </section>
@@ -176,7 +177,6 @@
         <section class="set-group audio-mod"><h4><span data-icon="speaker"></span>Audio</h4>
           <label class="slider"><span>Música</span><input id="opt-music" data-audio="music" type="range" min="0" max="100" step="1" value="60"><output>60%</output></label>
           <label class="slider"><span>Efectos</span><input id="opt-sfx" data-audio="sfx" type="range" min="0" max="100" step="1" value="80"><output>80%</output></label>
-          <label class="toggle"><input id="opt-mute" data-audio="mute" type="checkbox"><span class="sw"></span>Silenciar todo</label>
         </section>
         <section class="set-group"><h4><span data-icon="tap"></span>Movimiento de fichas</h4>
           <div data-move-slot="move-seg-menu"></div>
@@ -201,6 +201,7 @@
   <!-- Modales (estadísticas, fin de partida, aviso): los inserta content.js -->
   <div id="modals"></div>
   <div id="toast"></div>
+  <div id="ready-cd" class="ready-cd" hidden aria-live="assertive"><span class="cd-kicker">Todos listos · la partida inicia en</span><b id="ready-cd-n">5</b></div>
   <div id="alarm" hidden aria-hidden="true"></div>
   <div id="cine" hidden><div id="cine-ship"></div><div class="cine-title" aria-live="polite"><span class="cine-kicker">Escape exitoso</span><b id="cine-winner"></b><span id="cine-sub"></span><small class="cine-skip">Haz clic para continuar</small></div></div>
 
@@ -209,7 +210,7 @@
   <script src="/static/ui.js"></script><script src="/static/stats.js"></script><script src="/static/app.js"></script>
   <script src="/static/nav.js"></script><script src="/static/content.js"></script><script src="/static/account.js"></script>
   <script src="/static/rooms.js"></script><script src="/static/recommend.js"></script><script src="/static/chat.js"></script>
-  <script src="/static/lobby_bots.js"></script><script src="/static/move_click.js"></script><script src="/static/vote.js"></script>
+  <script src="/static/lobby_bots.js"></script><script src="/static/move_click.js"></script><script src="/static/vote.js"></script><script src="/static/ready.js"></script>
   <script src="/static/board_skin.js"></script><script src="/static/cosmos_art.js"></script><script src="/static/cosmos_art2.js"></script><script src="/static/cosmos.js"></script><script src="/static/menu_icons.js"></script><script src="/static/menu_icons2.js"></script><script src="/static/menu_absorb.js"></script><script src="/static/menu_fx.js"></script><script src="/static/menu_dice.js"></script><script src="/static/menu_gravity.js"></script><script src="/static/button_fx.js"></script><script src="/static/menu_transitions.js"></script><script src="/static/dice3d.js"></script><script src="/static/hud.js"></script>
   <script src="/static/ship_art.js"></script><script src="/static/deck_art.js"></script><script src="/static/ship_fx.js"></script><script src="/static/ship.js"></script><script src="/static/escape.js"></script>
   <script src="/static/audio.js"></script><script src="/static/sfx.js"></script><script src="/static/audio_hooks.js"></script><!-- Parqués Cósmico -->

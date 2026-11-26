@@ -9,7 +9,7 @@ partidas corren a la vez sin compartir estado.
 
 Las reglas viven en los mixins (``lobby``, ``game_setup``, ``game_flow``,
 ``initial_roll``, ``turn_timer``, ``disconnect``, ``chat``,
-``recommend_flow``, ``bot_vote``); aquí solo están el estado, el envío y el despacho.
+``recommend_flow``, ``bot_vote``, ``ready``); aquí solo están el estado, el envío y el despacho.
 """
 from __future__ import annotations
 
@@ -26,6 +26,7 @@ from server.game_setup import GameSetupMixin
 from server.initial_roll import InitialRollMixin
 from server.lobby import LobbyMixin
 from server.protocol import make_msg, send
+from server.ready import ReadyMixin
 from server.recommend_flow import RecommendMixin
 from server.stats_db import StatsDB
 from server.stats_flow import StatsMixin
@@ -45,7 +46,7 @@ def open_stats() -> StatsDB:
 
 class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
                DisconnectMixin, ChatMixin, RecommendMixin, TurnTimerMixin,
-               BotVoteMixin, StatsMixin):
+               BotVoteMixin, ReadyMixin, StatsMixin):
     """Sala con una partida.  ``kind`` ∈ ``public``, ``private``, ``bots``."""
 
     def __init__(self, room_id: str = "sala", kind: str = "private",
@@ -77,6 +78,7 @@ class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
         self._defer_turn_start = False
         self._init_chat()
         self._init_vote()               # votación de Bots (salas públicas)
+        self._init_ready()              # «Listo para jugar» (salas públicas)
         self._init_turn_timer()         # 1:30 por turno (TURN_TIMEOUT_S)
         self._init_ai(llm)              # recomendador + IA generativa
         self.bots = BotManager(self)    # Bots: clientes TCP de este servidor
@@ -131,6 +133,7 @@ class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
             "BOT_REMOVE": lambda: self._on_bot_remove(session, p),
             "BOT_VOTE_START": lambda: self._on_vote_start(session, p),
             "BOT_VOTE_CAST": lambda: self._on_vote_cast(session, p),
+            "READY_SET": lambda: self._on_ready(session, p),
         }
         handler = handlers.get(t)
         if handler:
