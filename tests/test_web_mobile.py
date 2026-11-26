@@ -50,3 +50,16 @@ def test_wake_lock_vibration_and_lite_effects():
     assert "const LITE" in _read("prefs.js")
     for name in ("cosmos.js", "menu_dice.js", "menu_fx.js", "button_fx.js", "ship_fx.js"):
         assert "LITE" in _read(name), name
+
+
+def test_keyboard_does_not_rebuild_the_background():
+    """Regresión (celular): con ``interactive-widget=resizes-content`` el teclado
+    redimensionaba la página decenas de veces y cada vez se reconstruían los
+    lienzos de pantalla completa; el navegador se congelaba (teclado negro).
+    Ahora el viewport usa el comportamiento por defecto, el ajuste espera a que
+    el tamaño se asiente y, escribiendo, el fondo queda quieto."""
+    assert "interactive-widget" not in _read("index.html")
+    fx, mobile = _read("menu_fx.js"), _read("mobile.js")
+    assert "setTimeout(() => this.refit(), 220)" in fx and "this.typing" in fx
+    assert "setTimeout(() => this.resize(), 220)" in _read("button_fx.js")
+    assert "MenuFX.typing = true" in mobile and "Cosmos.pause(true)" in mobile

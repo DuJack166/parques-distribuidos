@@ -15,7 +15,8 @@ const BtnFX = {
     this.cv = document.getElementById("fx-burst");
     this.c = this.cv.getContext("2d");
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    this.resize(); addEventListener("resize", () => this.resize());
+    let rt = 0;   // un solo ajuste cuando el tamaño se asienta (teclado del celular)
+    this.resize(); addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => this.resize(), 220); });
     document.addEventListener("pointermove", e => {         // halo que sigue al cursor
       const b = e.target.closest && e.target.closest(".tac-btn");
       if (!b) return;
@@ -27,6 +28,7 @@ const BtnFX = {
 
   resize() {
     this.dpr = Math.min(LITE ? 1.5 : 2, devicePixelRatio || 1);
+    if (this.cv.width === Math.round(innerWidth * this.dpr) && this.cv.height === Math.round(innerHeight * this.dpr)) return;
     this.cv.width = Math.round(innerWidth * this.dpr); this.cv.height = Math.round(innerHeight * this.dpr);
   },
 

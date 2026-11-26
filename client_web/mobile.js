@@ -67,6 +67,21 @@ mobileAfter("MOVE_OK", (p, before) => {
   App.resetLocal = () => { Mobile.sleep(); reset(); };
 }
 
+// Escribiendo con el teclado del celular: el fondo animado se queda quieto (libera la GPU para
+// el teclado) y vuelve a moverse al salir del campo.
+function typingField(el) { return el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName) && !/^(range|checkbox|radio)$/.test(el.type); }
+document.addEventListener("focusin", e => {
+  if (!LITE || !typingField(e.target)) return;
+  MenuFX.typing = true; Cosmos.pause(true);
+});
+document.addEventListener("focusout", () => {
+  if (!LITE || !MenuFX.typing) return;
+  setTimeout(() => {   // otro campo pudo tomar el foco (pasar de usuario a contraseña)
+    if (typingField(document.activeElement)) return;
+    MenuFX.typing = false; Cosmos.pause(typeof Hud !== "undefined" && Hud.prefs && !Hud.prefs.bg);
+    MenuFX.refit(); MenuFX.wake();
+  }, 250);
+});
 document.addEventListener("visibilitychange", () => {   // el sistema suelta el bloqueo al ocultar la pestaña
   if (document.visibilityState === "visible" && Mobile.inGame()) Mobile.keepAwake();
 });

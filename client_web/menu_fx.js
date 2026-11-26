@@ -8,7 +8,7 @@
 "use strict";
 
 const MenuFX = {
-  cv: null, c: null, W: 0, H: 0, dpr: 1, mode: null, raf: 0, last: 0, t: 0, dt: 0, reduced: false,
+  cv: null, c: null, W: 0, H: 0, dpr: 1, mode: null, raf: 0, last: 0, t: 0, dt: 0, reduced: false, typing: false,
   // Sin sesión: agujero negro.  Con sesión: la misma lluvia de dados en todo el menú (no se corta al navegar).
   MODES: {landing: "hole", register: "hole", login: "hole", menu: "dice", play: "dice", public: "dice",
     private: "dice", room: "dice", instructions: "dice", options: "dice"},
@@ -17,11 +17,20 @@ const MenuFX = {
     this.cv = document.getElementById("menu-fx");
     this.c = this.cv.getContext("2d");
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    addEventListener("resize", () => { this.resize(); if (this.reduced) this.frame(0); });
+    // Un cambio de tamaño reconstruye sprites y lienzos de pantalla completa: se hace UNA vez,
+    // cuando el tamaño se asienta (el teclado del celular dispara decenas de eventos seguidos).
+    let rt = 0;
+    addEventListener("resize", () => { clearTimeout(rt); rt = setTimeout(() => this.refit(), 220); });
     document.addEventListener("visibilitychange", () => this.wake());
     document.getElementById("shell").addEventListener("scroll", e => { Hole.scroll = e.target.scrollTop; }, {passive: true});
     this.resize();
     this.view(Nav.current);
+  },
+
+  /** Solo si cambió el tamaño; con el teclado abierto (escribiendo) el alto no cuenta. */
+  refit() {
+    if (innerWidth === this.W && (innerHeight === this.H || this.typing)) return;
+    this.resize(); if (this.reduced) this.frame(0);
   },
 
   resize() {
@@ -51,6 +60,7 @@ const MenuFX = {
   },
 
   tick(now) {
+    if (this.typing) { this.raf = 0; return; }   // escribiendo en el celular: cuadro quieto (mobile.js)
     if (!this.live()) return this.wake();
     // dt suavizado: el jitter del rAF no se nota como tirones en la velocidad.
     const raw = Math.min(0.05, (now - this.last) / 1000);
