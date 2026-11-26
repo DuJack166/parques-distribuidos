@@ -26,7 +26,7 @@ const BtnFX = {
   },
 
   resize() {
-    this.dpr = Math.min(2, devicePixelRatio || 1);
+    this.dpr = Math.min(LITE ? 1.5 : 2, devicePixelRatio || 1);
     this.cv.width = Math.round(innerWidth * this.dpr); this.cv.height = Math.round(innerHeight * this.dpr);
   },
 

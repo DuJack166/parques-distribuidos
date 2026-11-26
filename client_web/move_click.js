@@ -25,7 +25,7 @@ const MoveClick = {
 
   hitDest(mx, my) {
     if (this.sel === null) return null;
-    let best = null, bd = this.HIT;
+    let best = null, bd = Math.max(this.HIT, typeof touchSlop === "number" ? touchSlop : 0);
     for (const opt of myDests(this.sel)) {
       const [x, y] = cellOf(S.myColor, opt.dest, 0);
       const d = Math.hypot(mx - x, my - y);

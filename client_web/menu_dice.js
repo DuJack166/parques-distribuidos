@@ -9,7 +9,7 @@
 "use strict";
 
 const Dice = {
-  list: [], sparks: [], nSparks: 0, MAX_SPARKS: 360, trails: {}, heads: {}, ANG: 0.52, shot: null, nextShot: 4,
+  list: [], sparks: [], nSparks: 0, MAX_SPARKS: LITE ? 160 : 360, trails: {}, heads: {}, ANG: 0.52, shot: null, nextShot: 4,
   COLORS: {red: [255, 77, 94], green: [52, 211, 120], blue: [80, 160, 255], yellow: [255, 207, 64]},
   NAMES: ["red", "green", "blue", "yellow"],
   M: new Float32Array(9),                       // rotación del dado actual (columnas = ejes girados)
@@ -47,7 +47,7 @@ const Dice = {
       }
       this.sparks = Array.from({length: this.MAX_SPARKS}, () => ({x: 0, y: 0, vx: 0, vy: 0, life: 0, max: 1, col: "", z: 0}));
     }
-    const n = Math.round(Math.min(30, Math.max(12, fx.W * fx.H / 34000)));
+    const n = Math.round(Math.min(LITE ? 14 : 30, Math.max(LITE ? 8 : 12, fx.W * fx.H / 34000)));
     this.list = Array.from({length: n}, (_, i) => this.spawn(fx, names[i % 4], true)).sort((a, b) => a.z - b.z);
     this.nSparks = 0; this.shot = null;
   },

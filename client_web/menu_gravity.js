@@ -30,7 +30,7 @@ const Gravity = {
     this.planets = [this.body()];
     this.rocks = [this.body(), this.body()];
     this.sprites.ship = this.shipSprite();
-    const scale = Math.min(2, fx.dpr * 1.4);
+    const scale = Math.min(LITE ? 1.5 : 2, fx.dpr * 1.4);
     this.planetSprites = [["ice", 61], ["terra", 62], ["mars", 63], ["neptune", 64], ["rock", 65], ["toxic", 66]]
       .map(([k, seed]) => paintPlanet(k, 14, seed, scale, {hd: true}));
     this.rockSprites = [71, 72, 73, 74].map(seed => paintAsteroid(12, seed, scale));

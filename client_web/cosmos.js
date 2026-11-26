@@ -19,13 +19,13 @@ const Cosmos = {
   init() {
     this.root = document.getElementById("cosmos");
     this.reduced = matchMedia("(prefers-reduced-motion: reduce)").matches;
-    const scale = Math.min(2, devicePixelRatio || 1);
+    const scale = Math.min(LITE ? 1.5 : 2, devicePixelRatio || 1);
     this.layer(dustTile(768, 5, 1), 768, 420, "dust");
     // [lado, estrellas, radio mín/máx, semilla, segundos por vuelta, periodo de titileo]
     [[512, 340, 0.3, 1.0, 11, 240, 0], [512, 80, 0.7, 2.0, 23, 110, 0],
       [384, 80, 0.35, 1.3, 31, 240, 5300], [448, 70, 0.4, 1.5, 47, 180, 8300]]      // 2 capas titilan (antes 3)
       .forEach(([size, n, r0, r1, seed, secs, blink], i) =>
-        this.layer(starTile(size, n, r0, r1, seed, scale), size, secs, `stars stars-${i}`, blink));
+        this.layer(starTile(size, LITE ? Math.round(n * .6) : n, r0, r1, seed, scale), size, secs, `stars stars-${i}`, blink));
     this.spawn("main", 0.3); this.spawn("main", 0.65);          // el cielo no empieza vacío
     for (const at of [0.15, 0.5, 0.8]) this.spawn("far", at);
     if (this.reduced) return;
@@ -72,7 +72,7 @@ const Cosmos = {
     if (this.live[tier] >= this.CAP[tier]) return;
     const shell = document.getElementById("shell");
     if (tier === "near" && (!shell || shell.hidden)) return;     // en la partida no tapa el tablero
-    const W = innerWidth, H = innerHeight, scale = Math.min(2, devicePixelRatio || 1), rnd = Math.random;
+    const W = innerWidth, H = innerHeight, scale = Math.min(LITE ? 1.5 : 2, devicePixelRatio || 1), rnd = Math.random;
     const kind = force || (tier === "main" ? this.KINDS[this.k++ % this.KINDS.length]
       : this.FAR[Math.floor(rnd() * this.FAR.length)]), seed = 101 + (this.k += 3) * 37;
     // Profundidad d (0 = muy lejos, 1 = cerca): de ella salen tamaño, velocidad, opacidad y bruma,

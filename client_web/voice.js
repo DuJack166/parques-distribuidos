@@ -147,6 +147,7 @@ const Voice = {
       const bar = $(id);
       bar.hidden = !allowed;
       bar.classList.toggle("on", this.on);
+      bar.classList.toggle("talk", [...this.speaking].some(u => u !== S.myUser));
       bar.querySelector(".voice-join span").textContent = this.on ? "Salir de la voz" : "Unirse a la voz";
       const mic = bar.querySelector(".voice-mic");
       mic.hidden = !this.on;

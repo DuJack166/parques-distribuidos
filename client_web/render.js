@@ -161,12 +161,14 @@ function toBoard(e) {
   return [(e.clientX - r.left) * BOARD_W / r.width, (e.clientY - r.top) * BOARD_H / r.height];
 }
 
+let touchSlop = 0;   // radio extra de un toque con el dedo (px del tablero; 0 con ratón)
+
 function tokenAt(mx, my) {
   const mine = layoutTokens(S.positions).filter(t => t.col === S.myColor);
   let best = null, bd = 1e9;
   for (const t of mine) {
     const d = Math.hypot(mx - t.x, my - t.y);
-    if (d <= t.r + 12 && d < bd) { best = t; bd = d; }
+    if (d <= Math.max(t.r + 12, touchSlop) && d < bd) { best = t; bd = d; }
   }
   return best;
 }
@@ -178,6 +180,8 @@ function initBoardInput() {
   gameEl = document.getElementById("game");
 
   canvasEl.addEventListener("pointerdown", e => {
+    // Un dedo cubre ≈ 44 px de pantalla: en celular las fichas miden pocos px y se tocarían mal
+    touchSlop = e.pointerType === "mouse" ? 0 : 22 * BOARD_W / canvasEl.getBoundingClientRect().width;
     const [mx, my] = toBoard(e);
     const tk = tokenAt(mx, my);
     if (S.pendingCrown) {                       // premio de 3 pares

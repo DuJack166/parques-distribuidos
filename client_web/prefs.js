@@ -5,6 +5,10 @@
 // Solo cambia cómo el cliente arma la intención: el servidor valida cada DRAG_MOVE igual.
 "use strict";
 
+// Celular o tableta (dedo como puntero principal): efectos más livianos —menos partículas y
+// menos resolución en los lienzos de fondo— para cuidar la batería y no perder fluidez.
+const LITE = matchMedia("(pointer: coarse)").matches && Math.min(screen.width, screen.height) <= 900;
+
 const Prefs = {
   KEY: "parques.move",
   MODES: ["click", "drag"],

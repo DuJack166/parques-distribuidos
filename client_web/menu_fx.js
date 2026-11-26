@@ -25,7 +25,7 @@ const MenuFX = {
   },
 
   resize() {
-    this.dpr = Math.min(1.25, devicePixelRatio || 1);   // nítido y liviano (pantalla completa)
+    this.dpr = Math.min(LITE ? 1 : 1.25, devicePixelRatio || 1);   // nítido y liviano (pantalla completa)
     this.W = innerWidth; this.H = innerHeight;
     this.cv.width = Math.round(this.W * this.dpr); this.cv.height = Math.round(this.H * this.dpr);
     Hole.build(this); Dice.build(this); Gravity.build(this);

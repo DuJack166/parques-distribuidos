@@ -5,7 +5,7 @@
 // Animations, compositor) y se borra al terminar; hay un tope de piezas vivas.
 "use strict";
 
-const FX_MAX = 70;                     // tope de chispas/fragmentos a la vez
+const FX_MAX = LITE ? 36 : 70;                     // tope de chispas/fragmentos a la vez
 const rand = (a, b) => a + Math.random() * (b - a);
 
 const Fx = {
