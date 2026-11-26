@@ -23,10 +23,11 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `AUTH_REGISTER` | `{username, password}` | Sin sesión. Nombre único sin distinguir mayúsculas; contraseña ≥ 6 caracteres. Responde `AUTH_OK` o `AUTH_FAIL`. |
 | `AUTH_LOGIN` | `{username, password \| token}` | Sin sesión. `token`: sesión recordada en el navegador (reemplaza a la contraseña). Los Bots envían `{username, color, bot_ticket}` y entran directo a su sala. |
 | `AUTH_LOGOUT` | `{token}` | «Cerrar sesión»: revoca el token, sale de la sala y deja la conexión sin usuario. |
+| `PING` | `{}` | Latido del cliente (cada 15 s). Responde `PONG`; sin respuesta en 40 s el cliente da la conexión por muerta y abre otra. |
 | `ROOMS_QUERY` | `{}` | Responde `ROOMS_STATE` (las 10 salas públicas). |
 | `ROOM_JOIN` | `{room_id}` o `{code}` | Entra a una sala pública (`public-1` … `public-10`) o a una privada por su código de 4 caracteres. Responde `ROOM_JOINED` o `ROOM_FAIL`. |
 | `ROOM_CREATE` | `{kind}` | `kind` ∈ `private` (con código), `bots` (individual). Crea la sala y entra en ella. |
-| `ROOM_LEAVE` | `{}` | Sale de la sala (en partida cuenta como abandono). Responde `ROOM_LEFT` y `ROOMS_STATE`. |
+| `ROOM_LEAVE` | `{}` | Sale de la sala (en partida es abandono y no se puede volver; cortarse la conexión **no** lo es: ver `GAME_RESUME`). Responde `ROOM_LEFT` y `ROOMS_STATE`. |
 | `LOBBY_QUERY` | `{}` | Dentro de una sala: responde su `LOBBY_STATE`. |
 | `COLOR_SELECT` | `{color}` | Pre-sala: cambia a otro color libre. `color` ∈ `red, green, blue, yellow`. |
 | `GAME_START` | `{}` | Jugadores de la sala, con 2 a 4 jugadores. En salas **públicas** se rechaza (`ERROR`): se usa `READY_SET`. |
@@ -48,7 +49,7 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | type | payload |
 |---|---|
 | `AUTH_CHECK_RESULT` | `{username, available, reason}` |
-| `AUTH_OK` | `{username, token, new_user, ai}`. `ai`: `{enabled, provider, model}` (nunca incluye claves). El cliente guarda `{username, token}` (nunca la contraseña) en `localStorage` si el jugador marcó «Mantener la sesión iniciada en este PC», o en `sessionStorage` (solo esa pestaña) si no. Le sigue un `ROOMS_STATE`. Para un Bot: `{room, your_color, username, players, ai}`. |
+| `AUTH_OK` | `{username, token, new_user, ai, resume}`. `resume: true` ⇒ el usuario tenía asiento en una partida en curso (se le cayó la conexión): enseguida llega `GAME_RESUME` y no se va al menú. `ai`: `{enabled, provider, model}` (nunca incluye claves). El cliente guarda `{username, token}` (nunca la contraseña) en `localStorage` si el jugador marcó «Mantener la sesión iniciada en este PC», o en `sessionStorage` (solo esa pestaña) si no. Le sigue un `ROOMS_STATE`. Para un Bot: `{room, your_color, username, players, ai}`. |
 | `AUTH_FAIL` | `{reason, field?, token_invalid?}`. `field` ∈ `username, password` señala el campo con error (nombre repetido o inválido, contraseña corta o incorrecta; 5 fallos seguidos bloquean el nombre 60 s); `token_invalid: true` pide iniciar sesión de nuevo. |
 | `ROOMS_STATE` | `{rooms:[{id, name, kind, count, max, players:[username], started, phase}]}`. Las 10 salas públicas; se difunde a los usuarios que están en el menú cada vez que una cambia. |
 | `ROOM_JOINED` | `{room:{id, kind, name, code, bots_allowed, bot_vote, host}, your_color, username, players, ai}`. `bot_vote: true` en salas públicas (Bots por votación). `host`: creador de la sala (primer humano; si sale pasa al siguiente) — en las privadas es quien maneja los Bots. `kind` ∈ `public, private, bots`; `code` solo en salas privadas. |
@@ -56,6 +57,9 @@ Todo mensaje entre Servidor y Cliente se transmite por Socket TCP codificado en 
 | `ROOM_LEFT` | `{kicked?, reason?}`. `kicked: true` ⇒ el servidor lo sacó de la sala pública por no dar «Listo para jugar» en 1 minuto. |
 | `LOBBY_STATE` | `{room, players:[{username,color,bot}], count, taken_colors, slots:[{color, username\|null, bot}], started, phase, bots, max_bots, min, max, vote}`. `vote`: la votación de Bots abierta (como `BOT_VOTE`) o `null`. `ready` (solo salas públicas, si no `null`): `{players:[username listo], deadlines:{username: segundos que le quedan}, countdown: segundos para iniciar \| null, grace: 60, seconds: 5}`. `bot` ∈ `null, "normal", "hard"`. Se difunde a los jugadores de la sala (pre-sala en vivo). `phase` ∈ `LOBBY, SYNC, TIRO_INICIAL, JUEGO`. |
 | `PLAYER_JOINED` / `PLAYER_LEFT` | `{username, color, player_count?}` |
+| `PLAYER_AWAY` / `PLAYER_BACK` | `{username, color, seconds?}`. En partida, un humano perdió la conexión: conserva asiento y fichas (si le toca, el límite de tiempo juega por él) y tiene `seconds` (`RECONNECT_GRACE_S`, 300 por defecto) para volver; si no vuelve, `PLAYER_LEFT` (abandono). `PLAYER_BACK`: volvió. |
+| `GAME_RESUME` | `{room, your_color, username, players, phase, playing, order, positions, turn:{color, username, phase, jail_attempts_left, seconds_left, …}, last_dice, remaining_dice, locked_token, pending_crown, crownable, away, sync, ai}`. Estado completo para seguir jugando tras reconectarse; si es su turno y tiene dados, llega otra vez su `RECOMMENDATION`. |
+| `SESSION_REPLACED` | `{reason}`. La cuenta volvió a la partida desde otra pestaña o dispositivo: esta conexión deja de reconectarse sola. |
 | `GAME_STARTED` | `{players, ai}` |
 | `SYNC_REQUEST` | `{server_time}` |
 | `SYNC_RESULT` | `{offset, server_offset, master_time, source}`. `source` ejemplos: `"NTP time.aws.com"`, `"NTP pool.ntp.org"`, `"HTTP worldtimeapi.org"`, `"local (fallback)"`. |

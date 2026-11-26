@@ -26,17 +26,22 @@ const App = {
     S.ws = new WebSocket(`${proto}://${location.host}/ws`);
     S.ws.onopen = () => { S.wsReady = true; Account.onOpen(); };
     S.ws.onmessage = e => {
+      S.lastRx = Date.now();
       try { App.handle(JSON.parse(e.data)); } catch (ex) { console.error(ex); }
     };
-    S.ws.onclose = () => {
-      const wasIn = S.authed;
-      S.wsReady = false; S.authed = false;
-      App.resetLocal();
-      UI.screen("shell"); Nav.go("loading");
-      $("loading-text").textContent = "Reconectando con el servidor…";
-      if (wasIn) UI.toast("Conexión perdida: reconectando…", "warn");
-      setTimeout(App.connect, 2000);
-    };
+    S.ws.onclose = () => App.lost();
+  },
+  /** Conexión perdida: se reconecta sola y, con la sesión guardada, el servidor
+   *  devuelve al jugador a su partida en curso (GAME_RESUME, resume.js). */
+  lost(delay = 2000) {
+    const wasIn = S.authed, wasPlaying = S.registered;
+    S.wsReady = false; S.authed = false;
+    App.resetLocal();
+    UI.screen("shell"); Nav.go("loading");
+    if (S.replaced) return Resume.replaced();   // la cuenta se abrió en otra pestaña
+    $("loading-text").textContent = wasPlaying ? "Conexión perdida: volviendo a tu partida…" : "Reconectando con el servidor…";
+    if (wasIn) UI.toast("Conexión perdida: reconectando…", "warn");
+    clearTimeout(App.retry); App.retry = setTimeout(App.connect, delay);
   },
   send(type, payload) {
     if (!S.ws || S.ws.readyState !== WebSocket.OPEN) return;

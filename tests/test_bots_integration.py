@@ -224,7 +224,10 @@ class TestFullGame:
         assert wait_for(lambda: room.bots.count() == 0)
         assert not room.game_started and room.turns.player_count() == 0
 
-    def test_game_ends_when_the_only_human_leaves(self, server, room, human):
+    def test_game_ends_when_the_only_human_leaves(self, server, room, human, monkeypatch):
+        # Cortar la conexión deja al humano «ausente» (server/reconnect.py); si
+        # no vuelve en RECONNECT_GRACE_S cuenta como abandono y la partida termina.
+        monkeypatch.setenv("RECONNECT_GRACE_S", "0.2")
         human.autoplay = False            # el humano no juega su turno
         add_bot(human, "green", "normal", 1)
         human.send("GAME_START")

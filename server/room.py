@@ -9,7 +9,7 @@ partidas corren a la vez sin compartir estado.
 
 Las reglas viven en los mixins (``lobby``, ``game_setup``, ``game_flow``,
 ``initial_roll``, ``turn_timer``, ``disconnect``, ``chat``,
-``recommend_flow``, ``bot_vote``, ``ready``, ``voice``); aquí solo están el estado, el envío y el despacho.
+``recommend_flow``, ``bot_vote``, ``ready``, ``voice``, ``reconnect``); aquí solo están el estado, el envío y el despacho.
 """
 from __future__ import annotations
 
@@ -27,6 +27,7 @@ from server.initial_roll import InitialRollMixin
 from server.lobby import LobbyMixin
 from server.protocol import make_msg, send
 from server.ready import ReadyMixin
+from server.reconnect import ReconnectMixin
 from server.recommend_flow import RecommendMixin
 from server.stats_db import StatsDB
 from server.stats_flow import StatsMixin
@@ -47,7 +48,7 @@ def open_stats() -> StatsDB:
 
 class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
                DisconnectMixin, ChatMixin, RecommendMixin, TurnTimerMixin,
-               BotVoteMixin, ReadyMixin, VoiceMixin, StatsMixin):
+               BotVoteMixin, ReadyMixin, VoiceMixin, ReconnectMixin, StatsMixin):
     """Sala con una partida.  ``kind`` ∈ ``public``, ``private``, ``bots``."""
 
     def __init__(self, room_id: str = "sala", kind: str = "private",
@@ -79,6 +80,7 @@ class GameRoom(LobbyMixin, InitialRollMixin, GameSetupMixin, GameFlowMixin,
         self._defer_turn_start = False
         self._init_chat()
         self._init_voice()              # chat de voz (señalización WebRTC)
+        self._init_reconnect()          # volver tras perder la conexión
         self._init_vote()               # votación de Bots (salas públicas)
         self._init_ready()              # «Listo para jugar» (salas públicas)
         self._init_turn_timer()         # 1:30 por turno (TURN_TIMEOUT_S)

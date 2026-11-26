@@ -1,7 +1,8 @@
 # Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 # server/disconnect.py – Qué pasa cuando un jugador (humano o Bot) sale de la sala.
 """Mixin de ``GameRoom``.  ``leave`` se usa al salir de la sala
-(``ROOM_LEAVE``), al cerrar sesión y al cortarse la conexión.  En la
+(``ROOM_LEAVE``), al cerrar sesión, al cortarse la conexión en la pre-sala
+y cuando un ausente no vuelve a tiempo (``reconnect``).  En la
 pre-sala libera el color; en partida avisa ``PLAYER_LEFT``, ajusta turnos
 y termina por abandono si queda un solo jugador o **ningún humano** (los
 Bots no juegan solos).  La cuenta (``session["username"]``) no se toca."""
@@ -20,6 +21,7 @@ class DisconnectMixin:
             if not user or self.clients.get(user) is not session:
                 return
             del self.clients[user]
+            self.away.pop(user, None)
             if self.host == user:   # el rol de creador pasa al siguiente humano
                 self.host = next((u for u, s in self.clients.items()
                                   if not s.get("bot")), None)

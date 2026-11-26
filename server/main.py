@@ -96,8 +96,8 @@ class ParquesServer(AccountsMixin, RoomsMixin, StatsMixin):
             if session in self.sessions:
                 self.sessions.remove(session)
         room = session.get("room")
-        if room is not None:   # deja su asiento (en partida: abandono)
-            room.leave(session)
+        if room is not None:   # pre-sala: deja su asiento; en partida: queda ausente
+            room.disconnect(session)
 
     def _handle_line(self, session: dict, line: str) -> None:
         try:
@@ -127,6 +127,7 @@ class ParquesServer(AccountsMixin, RoomsMixin, StatsMixin):
             "AUTH_LOGIN": lambda: self._on_login(session, p),
             "AUTH_LOGOUT": lambda: self._on_logout(session, p),
             "STATS_QUERY": lambda: (room or self)._on_stats(session, p),
+            "PING": lambda: self._send(session, make_msg("PONG", {})),
         }
         if t in public:
             return public[t]()

@@ -43,10 +43,10 @@ def test_finger_taps_get_a_bigger_hit_radius():
     assert "touchSlop" in click
 
 
-def test_wake_lock_vibration_and_lite_effects():
+def test_wake_lock_no_vibration_and_lite_effects():
     js = _read("mobile.js")
     assert 'navigator.wakeLock.request("screen")' in js
-    assert "navigator.vibrate" in js and "set-vibe" in js
+    assert "vibrate" not in js and "set-vibe" not in js    # se quitó a pedido del usuario
     assert "const LITE" in _read("prefs.js")
     for name in ("cosmos.js", "menu_dice.js", "menu_fx.js", "button_fx.js", "ship_fx.js"):
         assert "LITE" in _read(name), name

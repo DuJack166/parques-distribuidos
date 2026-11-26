@@ -75,7 +75,8 @@ const UI = {
       const p = S.players.find(x => x.color === c); if (!p) return "";
       const pos = S.positions[c] || [], goal = pos.filter(v => v === GOAL).length;
       const out = pos.filter(v => v !== JAIL && v !== GOAL).length;
-      return `<li class="${c === S.currentTurn ? "active" : ""}" style="--pc:${COLORS[c]}">${dot(c)}<b>${esc(p.username)}</b>
+      const off = (S.away || []).includes(p.username);   // sin conexión: su asiento lo espera
+      return `<li class="${c === S.currentTurn ? "active" : ""}${off ? " away" : ""}" style="--pc:${COLORS[c]}"${off ? ' title="Sin conexión: puede volver"' : ""}>${dot(c)}<b>${esc(p.username)}</b>
         ${p.bot ? `<span class="botchip" title="Bot ${BOT_LEVEL[p.bot] || ""}">${Icons.svg("bot")}${BOT_LEVEL[p.bot] || ""}</span>` : ""}
         ${p.username === S.myUser ? '<span class="you">tú</span>' : ""}
         <span class="chips" title="Meta · en juego · cárcel">${Icons.svg("flag")}${goal}${Icons.svg("target")}${out}${Icons.svg("lock")}${pos.length - goal - out}</span></li>`;

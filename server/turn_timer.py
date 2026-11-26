@@ -25,6 +25,7 @@ import logging
 import os
 import random
 import threading
+import time
 
 from server.ai.state import _values, from_engine, legal_moves
 from server.initial_roll import PHASE_INITIAL
@@ -43,11 +44,13 @@ class TurnTimerMixin:
         self._turn_gen = 0
         self._turn_timer: threading.Timer | None = None
         self._auto = False   # True mientras el servidor juega por alguien
+        self._turn_started = time.monotonic()   # para el tiempo restante al reconectarse
 
     def _arm_turn_timer(self, color: str) -> None:
         """Reinicia el temporizador para el turno de *color*."""
         with self._state_lock:
             self._cancel_turn_timer()
+            self._turn_started = time.monotonic()
             if self.turn_timeout > 0:
                 self._start_timer(self.turn_timeout, self._turn_gen, color)
 

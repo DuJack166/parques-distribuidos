@@ -112,7 +112,7 @@ const Account = {
     $("reg-error").textContent = $("login-error").textContent = "";
     Account.validateRegister(); Account.validateLogin();
     if (p.new_user) UI.toast(`¡Cuenta creada! Bienvenido, ${p.username}`, "ok");
-    Nav.go("menu");
+    if (!p.resume) Nav.go("menu");   // con partida en curso llega GAME_RESUME (resume.js)
   },
   onAuthFail(p) {
     if (p.token_invalid) {   // token revocado o de otra base: volver a iniciar sesión

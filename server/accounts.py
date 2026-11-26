@@ -63,9 +63,17 @@ class AccountsMixin:
         if not res.pop("ok"):
             return self._auth_fail(session, **res)
         session["username"] = res["username"]
-        self._send(session, make_msg("AUTH_OK", {
-            "username": res["username"], "token": res["token"],
-            "new_user": new, "ai": self.llm.status()}))
+
+        def auth_ok(resume: bool) -> None:
+            self._send(session, make_msg("AUTH_OK", {
+                "username": res["username"], "token": res["token"],
+                "new_user": new, "ai": self.llm.status(), "resume": resume}))
+        # ¿Tenía una partida en curso (se cayó su conexión)? Vuelve a su asiento.
+        room = next((r for r in self._all_rooms() if r.has_seat(res["username"])), None)
+        if room is not None and room.resume(session, before=lambda: auth_ok(True)):
+            log.info("Sesión retomada: %s vuelve a %s", res["username"], room.room_id)
+            return
+        auth_ok(False)
         self._send(session, make_msg("ROOMS_STATE", self.rooms_state()))
         log.info("Sesión iniciada: %s%s", res["username"],
                  " [cuenta nueva]" if new else "")
