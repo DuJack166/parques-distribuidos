@@ -173,3 +173,14 @@ def test_apply_button_survives_the_why_text_at_100_percent_zoom():
     assert ".hud #card-ia .ia-head, .hud #card-ia .ia-row { flex-shrink: 0; }" in css
     assert ".hud-right .feed { flex-shrink: 50; }" in css
     assert "overflow-y: auto" in css.split(".hud #card-ia #rec-text, .hud #card-ia #rec-why")[1].split("}")[0]
+
+
+def test_single_die_collapses_the_second_cube():
+    """Último tramo: solo gira, aterriza y suena el primer dado; el segundo se
+    recoge con una transición (antes giraba oculto y desaparecía de golpe)."""
+    from pathlib import Path
+    web = Path(__file__).resolve().parent.parent / "client_web"
+    js, css = (web / "dice3d.js").read_text("utf-8"), (web / "game_dice.css").read_text("utf-8")
+    assert "[0, 1].slice(0, this.count)" in js and 'classList.toggle("single", n === 1)' in js
+    assert ".dice-row.single #die2 { width: 0; opacity: 0;" in css
+    assert "values.length === 1 ||" in (web / "audio_hooks.js").read_text("utf-8")

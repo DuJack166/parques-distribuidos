@@ -35,6 +35,8 @@ class StatsMixin:
     def _on_stats(self, session: dict, p: dict) -> None:
         q = str(p.get("query_type", ""))
         raw = str(p.get("username") or session["username"] or "").strip()
+        if q == "player_probability":   # privada: solo la propia (no se buscan otros jugadores)
+            raw = str(session["username"] or "").strip()
         user = self.stats.canonical_username(raw) or raw
         d: dict = {}
         if q == "top_winners":
@@ -44,18 +46,21 @@ class StatsMixin:
         elif q in ("player_stats", "match_history", "player_probability") \
                 and not self.stats.user_exists(user):
             d = {"username": raw, "error": "Usuario no registrado"
-                 if raw else "Escribe un nombre de usuario"}
+                 if raw else "Inicia sesión para ver tus estadísticas"}
         elif q == "player_stats":
             d = self.stats.player_stats(user)
         elif q == "match_history":
             d = {"username": user, "history": self.stats.match_history(user)}
         elif q == "player_probability":
-            rows = self._live_rows()   # jugando ahora: su parte de la sala; si no, solo Laplace
+            # Jugando ahora: historial + partida en vivo (0.4 · historial + 0.6 · tablero);
+            # fuera de una partida, solo su historial (Laplace).
+            rows = self._live_rows()
             key = user.casefold()
             d = next((r for r in rows if r["username"].casefold() == key), None) \
                 or win_model.describe(self.stats.player_stats(user), None)
         elif q in ("win_probability", "live_probabilities"):
-            rows = self._live_rows()
+            # En vivo: solo el tablero (partidas simuladas desde la posición actual)
+            rows = [win_model.board_only(r) for r in self._live_rows()]
             mine = next((r for r in rows if r["username"] == user), None)
             d = {"results": rows,
                  "probability": mine["probability"] if mine else 0.0}

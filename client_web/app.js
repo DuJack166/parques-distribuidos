@@ -193,7 +193,6 @@ document.addEventListener("DOMContentLoaded", () => {
   $("btn-roll").addEventListener("click", App.roll);
   $("btn-stats").addEventListener("click", Stats.open);
   $("btn-stats-menu").addEventListener("click", Stats.open);
-  $("prob-search").addEventListener("submit", Stats.searchProbability);
   document.querySelectorAll(".tab").forEach(t => t.addEventListener("click", () => Stats.tab(t.dataset.q)));
   document.querySelectorAll("[data-close]").forEach(b =>
     b.addEventListener("click", () => { $(b.dataset.close).hidden = true; }));

@@ -63,6 +63,8 @@ def test_bots_use_their_real_record():
 
 def test_live_query_in_a_room():
     room = GameRoom(stats=StatsDB(":memory:"))
+    for u in ("Ana", "Beto"):
+        room.stats.register_user(u)
     a, b = login(room, "Ana", "red"), login(room, "Beto", "blue")
     start_playing(room)
     for i, p in enumerate([GOAL, GOAL, GOAL, 505]):
@@ -71,4 +73,9 @@ def test_live_query_in_a_room():
     res = msgs(a, "STATS_RESPONSE")[-1]["payload"]["results"]
     probs = {r["username"]: r["probability"] for r in res}
     assert abs(sum(probs.values()) - 1) < 1e-9
-    assert probs["Beto"] > 0.75 > probs["Ana"]                  # 0.4 · 50 % + 0.6 · ≈100 %
+    assert probs["Beto"] > 0.9                                  # en vivo: solo el tablero
+    assert all(r["probability"] == r["board_share"] for r in res)
+    send(room, b, "STATS_QUERY", {"query_type": "player_probability"})
+    mine = msgs(b, "STATS_RESPONSE")[-1]["payload"]            # privada: historial + en vivo
+    assert mine["username"] == "Beto"
+    assert abs(mine["probability"] - (0.4 * mine["history_share"] + 0.6 * mine["board_share"])) < 1e-9

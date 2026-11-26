@@ -87,8 +87,8 @@ const AudioHooks = {
   Dice3D.tumble = () => { tumble(); if (!Dice3D.reduced) Sfx.diceShake(); };
   Dice3D.show = (values, animate = true) => {
     show(values, animate);
-    const ok = values && Dice3D.ORIENT[values[0]] && Dice3D.ORIENT[values[1]];
-    if (ok && animate) Sfx.diceLand(Dice3D.reduced ? 0.05 : 1.0, values[0] === values[1],
+    const ok = values && Dice3D.ORIENT[values[0]] && (values.length === 1 || Dice3D.ORIENT[values[1]]);
+    if (ok && animate) Sfx.diceLand(Dice3D.reduced ? 0.05 : 1.0, values.length === 2 && values[0] === values[1],
       S.currentTurn === S.myColor ? 1 : 0.65);
   };
 }

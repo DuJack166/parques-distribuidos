@@ -47,10 +47,9 @@ const UI = {
     if (S.rollInFlight && Date.now() - S.rollAt > 4000) S.rollInFlight = false;  // respuesta perdida
     UI.setOff($("btn-roll"), !S.canRoll());
   },
-  /** Último tramo (SPEC §3): con un solo dado se oculta el segundo cubo. */
-  singleDie(on) { $("die2").hidden = on; },
+  /** Último tramo (SPEC §3): con un solo dado el segundo cubo se recoge (dice3d.js). */
+  singleDie(on) { Dice3D.setCount(on ? 1 : 2); },
   dice(d, owner, animate = true) {
-    UI.singleDie(d.length === 1);
     Dice3D.show(d, animate);   // cubos 3D: aterrizan en el valor real del servidor (dice3d.js)
     $("dice-owner").innerHTML = owner ? `${dot(owner)} ${COLOR_ES[owner]}` : "";
     $("dice-remaining").textContent = S.remaining.length && owner === S.myColor

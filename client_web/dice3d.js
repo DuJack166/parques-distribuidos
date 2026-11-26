@@ -5,6 +5,8 @@
 // sobre la cara exacta de ese valor: una curva de Hermite quíntica parte del ángulo y la
 // velocidad que lleva el cubo y llega con velocidad y aceleración cero.  Un solo
 // requestAnimationFrame que corre solo mientras algún dado se mueve; solo cambia `transform`.
+// Último tramo (SPEC §3, `count = 1`): el segundo cubo se recoge con una transición y solo gira,
+// aterriza y suena el primero, centrado.
 "use strict";
 
 const Dice3D = {
@@ -17,7 +19,7 @@ const Dice3D = {
   SPIN: [[560, 430], [610, 390]],          // giro de «lanzando» (°/s en X y Y)
   rot: [[0, 0], [0, 0]],
   st: [null, null],                        // {mode: "spin"|"land", v, t, from, to, ms, v0}
-  raf: 0, last: 0, els: [null, null],
+  raf: 0, last: 0, els: [null, null], count: 2,
   reduced: matchMedia("(prefers-reduced-motion: reduce)").matches,
 
   build() {
@@ -92,10 +94,20 @@ const Dice3D = {
     return true;
   },
 
+  /** Uno o dos dados: el segundo se recoge (o vuelve) con una transición de la fila. */
+  setCount(n) {
+    if (n === this.count) return;
+    this.count = n;
+    const row = document.querySelector(".dice-row"), d2 = document.getElementById("die2");
+    row.classList.toggle("single", n === 1);
+    d2.setAttribute("aria-hidden", String(n === 1));
+    if (n === 1) { this.st[1] = null; d2.classList.remove("rolling", "landed"); }
+  },
+
   /** Giro rápido mientras el servidor responde (sigue sin cortes cuando llega el valor). */
   tumble() {
     if (this.reduced) return;
-    [0, 1].forEach(k => {
+    [0, 1].slice(0, this.count).forEach(k => {
       this.st[k] = {mode: "spin", v: this.vel(k), t: 0};
       document.getElementById(`die${k + 1}`).classList.add("rolling");
     });
@@ -104,7 +116,8 @@ const Dice3D = {
 
   /** Muestra el resultado real del servidor; con `animate` aterriza girando. */
   show(values, animate = true) {
-    [0, 1].forEach(k => {
+    this.setCount(values.length === 1 ? 1 : 2);
+    [0, 1].slice(0, this.count).forEach(k => {
       const v = values[k], el = document.getElementById(`die${k + 1}`);
       el.classList.remove("rolling");
       if (!this.ORIENT[v]) { el.dataset.value = ""; el.classList.add("idle"); return; }

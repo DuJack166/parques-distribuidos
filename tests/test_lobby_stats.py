@@ -85,14 +85,23 @@ class TestStatsQueries:
     def test_player_probability_laplace(self, srv):
         self._seed(srv)
         s = mk(srv)
-        send(srv, s, "STATS_QUERY", {"query_type": "player_probability",
-                                     "username": "beto"})
+        s["username"] = "Beto"
+        send(srv, s, "STATS_QUERY", {"query_type": "player_probability"})
         p = msgs(s, "STATS_RESPONSE")[-1]["payload"]
         assert p["username"] == "Beto"
         assert p["probability"] == pytest.approx((1 + 1) / (3 + 2))
         assert p["live_progress"] is None and "Laplace" in p["method"]
 
-    def test_unknown_user(self, srv):
+    def test_probability_is_private(self, srv):
+        """Solo la propia: pedir la de otro jugador devuelve la suya."""
+        self._seed(srv)
+        s = mk(srv)
+        s["username"] = "Beto"
+        send(srv, s, "STATS_QUERY", {"query_type": "player_probability",
+                                     "username": "ana"})
+        assert msgs(s, "STATS_RESPONSE")[-1]["payload"]["username"] == "Beto"
+
+    def test_probability_needs_a_session(self, srv):
         s = mk(srv)
         send(srv, s, "STATS_QUERY", {"query_type": "player_probability",
                                      "username": "nadie"})

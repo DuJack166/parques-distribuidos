@@ -1,5 +1,7 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 // client_web/stats.js – Modal de estadísticas: ranking, historial, probabilidad (Laplace).
+// «Probabilidad» es privada: solo la propia (historial + partida en vivo si está jugando).
+// «P(ganar) en vivo»: solo el tablero (partidas simuladas desde la posición actual).
 // Solo pinta lo que responde el servidor (STATS_RESPONSE); no calcula nada.
 "use strict";
 
@@ -13,34 +15,12 @@ const Stats = {
   tab(q) {
     S.statsTab = q;
     document.querySelectorAll(".tab").forEach(t => t.classList.toggle("on", t.dataset.q === q));
-    $("prob-search").hidden = q !== "player_probability";
-    if (q === "player_probability") {
-      App.send("STATS_QUERY", {query_type: "registered_users"});
-      if (!$("prob-user").value) $("prob-user").value = Stats.me();
-      if (!$("prob-user").value) {
-        $("stats-body").innerHTML = '<p class="muted">Escribe el nombre de un jugador registrado y pulsa Consultar.</p>';
-        return;
-      }
-      return Stats.searchProbability();
-    }
     $("stats-body").innerHTML = '<p class="muted">Consultando…</p>';
     const needsUser = q === "match_history" || q === "player_stats";
     App.send("STATS_QUERY", needsUser ? {query_type: q, username: Stats.me()} : {query_type: q});
   },
 
-  searchProbability(e) {
-    if (e) e.preventDefault();
-    const user = $("prob-user").value.trim();
-    if (!user) return;
-    $("stats-body").innerHTML = '<p class="muted">Calculando…</p>';
-    App.send("STATS_QUERY", {query_type: "player_probability", username: user});
-  },
-
   render(p) {
-    if (p.query_type === "registered_users") {
-      $("users-dl").innerHTML = (p.results || []).map(u => `<option value="${esc(u)}">`).join("");
-      return;
-    }
     if (p.query_type !== S.statsTab) return;
     const R = Stats.renderers[p.query_type];
     const html = p.error ? `<p class="err">${esc(p.error)}</p>` : (R ? R(p) : "");
@@ -74,21 +54,22 @@ const Stats = {
         <div class="kpis"><div><b>${p.matches}</b><span>Partidas</span></div>
           <div><b>${p.wins}</b><span>Victorias</span></div>
           <div><b>${pct(p.smoothed_rate)}</b><span>Tasa suavizada</span></div></div>
+        ${live ? `<div class="kpis"><div><b>${pct(p.history_share)}</b><span>Historial (en la sala)</span></div>
+          <div><b>${pct(p.board_share)}</b><span>Partida en vivo</span></div></div>` : ""}
         <p class="small mt"><b>Cálculo:</b> ${esc(p.method)}</p>
-        <p class="muted small mt">Suavizado de Laplace: (victorias + 1) / (partidas + 2). Un jugador nuevo
-          parte de 50 % y la estimación se ajusta con cada partida.${live
-          ? " Está jugando ahora: P(ganar) = 0.4 · su parte del historial de la sala + 0.6 · la fracción de partidas simuladas desde la posición actual que gana (motor real del juego). Entre todos suman 100 %." : ""}</p>`;
+        <p class="muted small mt">${live
+          ? "Estás jugando: P(ganar) = 0.4 · tu historial (tu tasa repartida entre los de la sala) + 0.6 · la partida en vivo (fracción de partidas simuladas desde la posición actual que ganas)."
+          : "No estás en una partida: solo cuenta tu historial."} Suavizado de Laplace: (victorias + 1) / (partidas + 2);
+          un jugador nuevo parte de 50 % y se ajusta con cada partida. Solo tú ves tu probabilidad.</p>`;
     },
     live_probabilities(p) {
       const res = p.results || [], games = res.length ? res[0].simulations : 0;
       const rows = res.map(r => `<div class="prob" title="${esc(r.method || "")}">${dot(r.color)}<b>${esc(r.username)}</b>
         <div class="bar"><i style="width:${pct(r.probability)};background:${COLORS[r.color]}"></i></div>
-        <span>${pct(r.probability)}</span></div>
-        <p class="muted small prob-why">Historial ${pct(r.history_share)} · tablero ${pct(r.board_share)}${r.bot ? " · Bot (su historial real)" : ""}</p>`).join("");
-      return rows && rows + `<p class="muted small">P(ganar) = 0.4 · historial + 0.6 · tablero. <b>Historial</b>: su tasa de victorias
-        suavizada con Laplace, (victorias + 1) / (partidas + 2), repartida entre los de la sala. <b>Tablero</b>: el resto de esta
-        partida se juega ${games} veces con las reglas reales (dados, cárcel, capturas, seguros, llegada exacta) y cuenta
-        qué fracción gana cada uno. Entre todos suman 100 %.</p>`;
+        <span>${pct(r.probability)}</span></div>`).join("");
+      return rows && rows + `<p class="muted small">Solo cuenta el tablero: el resto de esta partida se juega ${games} veces
+        desde la posición actual con las reglas reales (dados, cárcel, capturas, seguros, llegada exacta y último tramo con
+        un solo dado) y se cuenta qué fracción gana cada uno. Entre todos suman 100 %. Tu historial se suma en «Probabilidad».</p>`;
     },
   },
 };

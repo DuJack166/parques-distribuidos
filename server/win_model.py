@@ -66,6 +66,14 @@ def blend(rows: list[dict], board: dict, games: int) -> list[dict]:
     return rows
 
 
+def board_only(row: dict) -> dict:
+    """«P(ganar) en vivo»: solo lo que dice el tablero (la fracción de partidas
+    simuladas desde la posición actual que gana); el historial no cuenta aquí."""
+    sim, games = row["board_share"], row["simulations"]
+    return {**row, "probability": sim,
+            "method": f"Gana {sim:.1%} de {games} partidas simuladas desde la posición actual"}
+
+
 def describe(stats: dict, progress: float | None) -> dict:
     """Desglose completo para ``STATS_RESPONSE``/``player_probability``.
 

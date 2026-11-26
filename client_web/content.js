@@ -57,11 +57,6 @@ const Content = {
         <button class="tab" data-q="player_probability">Probabilidad</button>
         <button class="tab" data-q="live_probabilities">P(ganar) en vivo</button>
       </nav>
-      <form id="prob-search" class="prob-search" hidden>
-        <input id="prob-user" list="users-dl" maxlength="20" placeholder="Busca un jugador registrado…" autocomplete="off">
-        <datalist id="users-dl"></datalist>
-        <button class="accent-btn" type="submit">Consultar</button>
-      </form>
       <div id="stats-body"></div>
     </div>
   </div>
