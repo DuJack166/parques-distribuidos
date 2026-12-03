@@ -51,7 +51,7 @@ class GameSetupMixin:
             if self.game_started or (session and session.get("bot")):
                 return error("La partida ya inició")
             if self.bots.pending():
-                return error("Espera un momento: un Bot se está conectando")
+                return error("Espera un momento: un Alien se está conectando")
             try:
                 self.turns.start_game()
             except ValueError:

@@ -1,17 +1,17 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-// client_web/vote.js – Pre-sala pública: votar para añadir un Bot (BOT_VOTE_START / BOT_VOTE_CAST).
-// Cada Bot exige su propia votación; se aprueba con la mayoría de los humanos presentes.
+// client_web/vote.js – Pre-sala pública: votar para añadir un Alien (BOT_VOTE_START / BOT_VOTE_CAST).
+// Cada Alien exige su propia votación; se aprueba con la mayoría de los humanos presentes.
 "use strict";
 
 document.getElementById("bot-box").insertAdjacentHTML("afterend", `
   <div id="vote-box" class="bot-box vote-box" hidden>
-    <div class="card-label">Votar por un Bot <span id="vote-count" class="muted"></span></div>
+    <div class="card-label">Votar por un Alien <span id="vote-count" class="muted"></span></div>
     <div id="vote-idle" class="bot-row">
-      <select id="vote-level" aria-label="Dificultad del Bot propuesto">
+      <select id="vote-level" aria-label="Dificultad del Alien propuesto">
         <option value="normal">Normal · oportunista</option>
         <option value="hard">Difícil · estratega</option>
       </select>
-      <button id="btn-vote-start" class="accent-btn" type="button"><span data-icon="bot"></span>Proponer Bot</button>
+      <button id="btn-vote-start" class="accent-btn" type="button"><span data-icon="bot"></span>Proponer Alien</button>
     </div>
     <div id="vote-open" hidden>
       <p id="vote-text" class="vote-text"></p>
@@ -23,8 +23,8 @@ document.getElementById("bot-box").insertAdjacentHTML("afterend", `
   </div>`);
 
 const VOTE_END = {
-  approved: "Votación aprobada: entra un Bot",
-  rejected: "Votación rechazada: no se añade el Bot",
+  approved: "Votación aprobada: entra un Alien",
+  rejected: "Votación rechazada: no se añade el Alien",
   expired: "Se acabó el tiempo de la votación",
   cancelled: "Votación cancelada",
 };
@@ -38,7 +38,7 @@ const Vote = {
     if (st) {
       const free = (st.slots || []).some(s => !s.username);
       Vote.full = (st.bots || 0) >= (st.max_bots || 3) || !free;
-      $("vote-count").textContent = `(${st.bots || 0}/${st.max_bots || 3} Bots)`;
+      $("vote-count").textContent = `(${st.bots || 0}/${st.max_bots || 3} Aliens)`;
     }
     Vote.show();
   },
@@ -61,14 +61,14 @@ const Vote = {
     if (!v) return;
     const secs = Math.max(0, Math.ceil((Vote.deadline - Date.now()) / 1000));
     const mine = v.yes.includes(S.myUser) ? "sí" : v.no.includes(S.myUser) ? "no" : "";
-    $("vote-text").innerHTML = `<b>${esc(v.proposer)}</b> propone añadir un Bot ${BOT_LEVEL[v.difficulty] || v.difficulty}.
+    $("vote-text").innerHTML = `<b>${esc(v.proposer)}</b> propone añadir un Alien ${BOT_LEVEL[v.difficulty] || v.difficulty}.
       Votos a favor: <b>${v.yes.length}/${v.needed}</b> necesarios (${v.voters} jugadores) · ${secs} s` +
       (mine ? ` · Tu voto: <b>${mine}</b>` : "");
     $("btn-vote-yes").classList.toggle("sel", mine === "sí");
     $("btn-vote-no").classList.toggle("sel", mine === "no");
   },
   start() {
-    if (Vote.full) return UI.toast("No hay puesto libre para otro Bot", "warn");
+    if (Vote.full) return UI.toast("No hay puesto libre para otro Alien", "warn");
     App.send("BOT_VOTE_START", {difficulty: $("vote-level").value});
   },
   cast(yes) { if (Vote.cur) App.send("BOT_VOTE_CAST", {id: Vote.cur.id, yes}); },

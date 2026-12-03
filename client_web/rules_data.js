@@ -9,7 +9,7 @@ const RULES = [
   {id: "basico", tab: "Lo básico", icon: "ringPlanet", cards: [
     ["escape", "Objetivo de la partida",
       `<p>La nave nodriza se está destruyendo. Gana quien lleve primero sus <b>4 fichas</b> desde la
-        <b>Cárcel</b> hasta la <b>nave de escape</b> del centro (la Meta). Juegan de 2 a 4 personas o Bots.</p>`],
+        <b>Cárcel</b> hasta la <b>nave de escape</b> del centro (la Meta). Juegan de 2 a 4 personas o Aliens.</p>`],
     ["orbit", "El tablero",
       `<ul><li><b>96 casillas</b>: 68 casillas comunes alrededor y 4 pasillos de color de 7 casillas, uno por jugador.</li>
         <li>Cada jugador empieza con sus 4 fichas en su <b>Cárcel</b> (las cápsulas de contención de su color).</li>
@@ -77,8 +77,8 @@ const RULES = [
         <li>Cámbialo en <b>Opciones</b> (menú) o en <b>Configuración</b> durante la partida.</li></ul>`],
     ["clock", "Reloj sincronizado",
       `<p>Al empezar, el Algoritmo de <b>Berkeley</b> ajusta los relojes de todos con un reloj maestro; lo ves en Configuración.</p>`],
-    ["chat", "Chat y Bots",
-      `<p>Usa el <b>Chat</b> para hablar con los demás jugadores y con los Bots. Los Bots juegan con las mismas reglas
+    ["chat", "Chat y Aliens",
+      `<p>Usa el <b>Chat</b> para hablar con los demás jugadores y con los Aliens. Los Aliens juegan con las mismas reglas
         y el mismo semáforo que tú.</p>`],
   ]},
 ];

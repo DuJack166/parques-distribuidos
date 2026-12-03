@@ -1,5 +1,5 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-// client_web/chat.js – Chat de la sala (jugadores y Bots) por el mismo WebSocket:
+// client_web/chat.js – Chat de la sala (jugadores y Aliens) por el mismo WebSocket:
 // en la pre-sala pública (panel a la derecha) y durante la partida. Los mensajes de
 // la pre-sala siguen visibles en el chat de la partida.
 // El servidor limita la frecuencia, sanea el texto y descarta duplicados (client_id).
@@ -23,7 +23,7 @@ const Chat = {
   add(p) {
     if (this.seen.has(p.id)) return;   // mensaje repetido
     this.seen.add(p.id);
-    const cls = p.username === S.myUser ? "me" : "";   // los Bots se ven como un jugador más
+    const cls = p.username === S.myUser ? "me" : "";   // los Aliens se ven como un jugador más
     const html = `${dot(p.color)}<b>${esc(p.username)}:</b> <span>${esc(p.text)}</span>`;
     for (const id of this.logs) {
       const ul = $(id), li = document.createElement("li");

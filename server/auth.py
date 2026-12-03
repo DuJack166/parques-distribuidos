@@ -75,7 +75,7 @@ def validate_username(user: str) -> str | None:
     if not _NAME_RE.match(user):
         return "Usa solo letras, números, espacios, punto, guion o guion bajo."
     if is_reserved_name(user):
-        return "Los nombres que empiezan por «Bot» están reservados."
+        return "Los nombres que empiezan por «Alien» están reservados."
     return None
 
 

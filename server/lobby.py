@@ -105,15 +105,15 @@ class LobbyMixin:
             if ticket:  # Bot: ticket de un solo uso, sin cuenta en la base
                 level = self.bots.redeem(ticket, user, color)
                 if level is None:
-                    return fail("Ticket de Bot inválido")
+                    return fail("Ticket de Alien inválido")
             elif self.kind == "bots" and self._human_count() >= 1:
-                return fail("Esta sala es individual (un jugador y sus Bots).")
+                return fail("Esta sala es individual (un jugador y sus Aliens).")
             elif self.turns.player_count() + self.bots.pending() >= 4:
                 return fail("La sala está llena (máximo 4 jugadores).")
             elif color is None:
                 color = self._free_color()
             elif self.bots.reserved(color):
-                return fail("Ese color lo tiene un Bot. Elige otro.")
+                return fail("Ese color lo tiene un Alien. Elige otro.")
             if not color:
                 return fail("La sala está llena (máximo 4 jugadores).")
             try:
@@ -152,7 +152,7 @@ class LobbyMixin:
             elif color not in VALID_COLORS:
                 error = "Color inválido"
             elif self.bots.reserved(color):
-                error = "Ese color lo tiene un Bot. Elige otro."
+                error = "Ese color lo tiene un Alien. Elige otro."
             else:
                 try:
                     self.turns.change_color(user, color)
@@ -171,9 +171,9 @@ class LobbyMixin:
     def _on_bot_add(self, session: dict, p: dict) -> None:
         if session.get("bot"):
             return
-        error = "En las salas públicas los Bots se añaden por votación" \
+        error = "En las salas públicas los Aliens se añaden por votación" \
             if self.kind == "public" else \
-            "Los Bots solo se añaden en «Jugar con Bots», en salas privadas o votando en sala pública" \
+            "Los Aliens solo se añaden en «Jugar con Aliens», en salas privadas o votando en sala pública" \
             if not self.allow_bots else self._not_host(session) or self.bots.add(
                 str(p.get("color", "")), str(p.get("difficulty", "normal")))
         if error:
@@ -182,7 +182,7 @@ class LobbyMixin:
     def _not_host(self, session: dict) -> str | None:
         """En sala privada solo el creador maneja los Bots."""
         if self.kind == "private" and session["username"] != self.host:
-            return "Solo el creador de la sala puede añadir o quitar Bots"
+            return "Solo el creador de la sala puede añadir o quitar Aliens"
         return None
 
     def _on_bot_remove(self, session: dict, p: dict) -> None:
@@ -194,4 +194,4 @@ class LobbyMixin:
             return
         if not self.bots.remove(str(p.get("color", ""))):
             self._send(session, make_msg("ERROR", {
-                "reason": "No hay un Bot en ese color"}))
+                "reason": "No hay un Alien en ese color"}))

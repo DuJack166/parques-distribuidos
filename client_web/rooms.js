@@ -1,6 +1,6 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
 // client_web/rooms.js – Submenú «Jugar»: salas públicas en vivo, sala privada con código,
-// partida con Bots y la pre-sala (elegir color, ver jugadores, iniciar; en las públicas,
+// partida con Aliens y la pre-sala (elegir color, ver jugadores, iniciar; en las públicas,
 // «Listo para jugar»: ready.js).
 // El servidor decide todo (ROOMS_STATE, ROOM_JOINED / ROOM_FAIL, LOBBY_STATE); aquí solo se pinta.
 "use strict";
@@ -29,7 +29,7 @@ const Rooms = {
     App.send("ROOM_JOIN", {room_id: id});
   },
 
-  // ── Sala privada y sala de Bots ─────────────────────────────────
+  // ── Sala privada y sala de Aliens ─────────────────────────────────
   onCodeInput() {
     const el = $("join-code");
     el.value = el.value.toUpperCase().replace(/[^A-Z0-9]/g, "").slice(0, 4);
@@ -75,14 +75,14 @@ const Rooms = {
       ${p.bot ? `<span class="botchip">${Icons.svg("bot")}${BOT_LEVEL[p.bot] || p.bot}</span>` : ""}
       <span class="muted">${COLOR_ES[p.color]}</span>${p.username === S.myUser ? '<span class="you">tú</span>' : ""}
       ${Ready.badge(p.username, p.bot)}
-      ${p.bot && Bots.canManage(room) ? `<button class="ghost small bot-x" data-bot-remove="${p.color}" title="Quitar Bot" aria-label="Quitar Bot">${Icons.svg("close")}</button>` : ""}</li>`);
+      ${p.bot && Bots.canManage(room) ? `<button class="ghost small bot-x" data-bot-remove="${p.color}" title="Quitar Alien" aria-label="Quitar Alien">${Icons.svg("close")}</button>` : ""}</li>`);
     // Siempre 4 filas (ocupadas o libres): los botones no se mueven al entrar alguien
     $("player-list").innerHTML = list.concat(
       Array(Math.max(0, 4 - list.length)).fill('<li class="empty">Puesto libre</li>')).join("");
     UI.setOff($("btn-start"), count < 2);
     $("sala-hint").textContent = count >= 2 ? "¡Listos! Cualquier jugador puede iniciar la partida"
-      : room.bots_allowed ? "Añade al menos 1 Bot para iniciar"
-      : pub ? "Se necesitan mínimo 2 jugadores para iniciar (o votad por un Bot)"
+      : room.bots_allowed ? "Añade al menos 1 Alien para iniciar"
+      : pub ? "Se necesitan mínimo 2 jugadores para iniciar (o votad por un Alien)"
       : "Se necesitan mínimo 2 jugadores para iniciar";
     Bots.render(st);
   },

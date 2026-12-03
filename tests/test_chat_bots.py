@@ -75,8 +75,8 @@ class TestPersonalities:
     def test_names_are_unique_and_reserved(self):
         first = bot_name("hard", [])
         second = bot_name("hard", [first])
-        assert first == "Javier" and second not in (first, "")
-        assert bot_name("normal", [], lambda n: n == "Juan") == "Carlos"   # no choca con cuentas
+        assert first == "Alien Javier" and second not in (first, "")
+        assert bot_name("normal", [], lambda n: n == "Alien Juan") == "Alien Carlos"   # no choca con cuentas
         assert is_reserved_name("bot pacho") and not is_reserved_name("Bob")
 
     def test_humans_cannot_register_bot_names(self, srv):  # noqa: F811

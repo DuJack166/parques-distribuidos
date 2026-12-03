@@ -93,7 +93,7 @@
     <section id="view-menu" class="view narrow center" hidden>
       <h2 class="hud-label">Menú Principal</h2>
       <div class="menu">
-        <button class="hud-btn hud-main" data-go="play"><span class="hud-ico" data-icon="play"></span><span class="hud-txt"><b>Jugar</b><small>Salas públicas, privadas o contra Bots</small></span></button>
+        <button class="hud-btn hud-main" data-go="play"><span class="hud-ico" data-icon="play"></span><span class="hud-txt"><b>Jugar</b><small>Salas públicas, privadas o contra Aliens</small></span></button>
         <button class="hud-btn" data-go="instructions"><span class="hud-ico" data-icon="book"></span><span class="hud-txt"><b>Instrucciones</b><small>Reglas del Parqués y del recomendador</small></span></button>
         <button class="hud-btn" data-go="options"><span class="hud-ico" data-icon="gear"></span><span class="hud-txt"><b>Opciones</b><small>Audio y controles</small></span></button>
       </div>
@@ -105,7 +105,7 @@
       <div class="menu">
         <button class="hud-btn hud-main" data-go="public"><span class="hud-ico" data-icon="globe"></span><span class="hud-txt"><b>Jugar en Sala Pública</b><small>10 salas abiertas en vivo</small></span></button>
         <button class="hud-btn" data-go="private"><span class="hud-ico" data-icon="key"></span><span class="hud-txt"><b>Jugar en Sala Privada</b><small>Crea una sala o únete con un código</small></span></button>
-        <button class="hud-btn" id="btn-play-bots"><span class="hud-ico" data-icon="bot"></span><span class="hud-txt"><b>Jugar con Bots</b><small>Tú contra 1 a 3 Bots</small></span></button>
+        <button class="hud-btn" id="btn-play-bots"><span class="hud-ico" data-icon="bot"></span><span class="hud-txt"><b>Jugar con Aliens</b><small>Tú contra 1 a 3 Aliens</small></span></button>
         <button class="hud-btn hud-back" data-go="menu"><span class="hud-ico" data-icon="back"></span><span class="hud-txt"><b>Volver</b><small>Menú principal</small></span></button>
       </div>
     </section>
@@ -149,10 +149,10 @@
         <div class="card-label">Jugadores en la sala</div>
         <ul id="player-list" class="plist" aria-live="polite"></ul>
         <div id="bot-box" class="bot-box" hidden>
-          <div class="card-label">Añadir Bot <span id="bot-count" class="muted"></span></div>
+          <div class="card-label">Añadir Alien <span id="bot-count" class="muted"></span></div>
           <div class="bot-row">
-            <select id="bot-color" aria-label="Color del Bot"></select>
-            <select id="bot-level" aria-label="Dificultad del Bot">
+            <select id="bot-color" aria-label="Color del Alien"></select>
+            <select id="bot-level" aria-label="Dificultad del Alien">
               <option value="normal">Normal · oportunista</option>
               <option value="hard">Difícil · estratega</option>
             </select>

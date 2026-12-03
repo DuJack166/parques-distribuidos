@@ -171,7 +171,7 @@ class StatsDB:
                         "played_at": _ts(r["played_at"]), "color": r["color"],
                         "won": str(r["winner"]).casefold() == username.casefold(),
                         "participants": ", ".join(
-                            ("🤖 " if n["is_bot"] else "") + n["username"]
+                            n["username"]   # el nombre ya dice «Alien …»
                             for n in names)})
         return out
 

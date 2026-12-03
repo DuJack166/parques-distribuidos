@@ -47,7 +47,7 @@ const Ready = {
     const myDeadline = st.deadlines[S.myUser];
     $("sala-hint").textContent = cd !== null ? "¡Todos listos! La partida está por iniciar"
       : myDeadline !== undefined ? `Tienes ${this.clock(this.left(myDeadline))} para darle «Listo para jugar» o saldrás de la sala`
-      : count < 2 ? "Se necesitan mínimo 2 jugadores (o votad por un Bot)"
+      : count < 2 ? "Se necesitan mínimo 2 jugadores (o votad por un Alien)"
       : mine ? "Esperando a que los demás den «Listo para jugar»"
       : "Dale «Listo para jugar»: cuando todos estén listos, la partida inicia en 5 s";
     $("sala-hint").classList.toggle("urgent", myDeadline !== undefined && this.left(myDeadline) <= 15);

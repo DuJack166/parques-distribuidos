@@ -10,7 +10,8 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 
-BOT_PREFIX = "Bot "
+BOT_PREFIX = "Alien "
+_RESERVED = ("alien ", "bot ")   # «Bot …»: nombres de versiones anteriores
 
 
 @dataclass(frozen=True)
@@ -97,18 +98,18 @@ PERSONALITIES = {"normal": NORMAL, "hard": HARD}
 
 
 def bot_name(difficulty: str, taken, exists=None) -> str:
-    """Primer nombre de persona libre para un Bot (sin prefijo «Bot»: en la
-    partida se ve como un jugador más).  *exists(name)*: ¿ya es una cuenta?"""
+    """Primer nombre libre para un Bot: «Alien» + nombre de persona
+    (p. ej. «Alien Carlos»).  *exists(name)*: ¿ya es una cuenta?"""
     used = {str(n).casefold() for n in taken}
     pool = PERSONALITIES[difficulty].names + tuple(
         n for d, pers in PERSONALITIES.items() if d != difficulty for n in pers.names)
-    free = [n for n in pool if n.casefold() not in used]
+    free = [BOT_PREFIX + n for n in pool if (BOT_PREFIX + n).casefold() not in used]
     for name in free:
         if exists is None or not exists(name):
             return name
-    return f"{(free or pool)[0]} {len(used) + 1}"
+    return f"{(free or [BOT_PREFIX + pool[0]])[0]} {len(used) + 1}"
 
 
 def is_reserved_name(username: str) -> bool:
     """Los humanos no pueden registrarse con nombres de Bot."""
-    return str(username).casefold().startswith(BOT_PREFIX.casefold())
+    return str(username).casefold().startswith(_RESERVED)

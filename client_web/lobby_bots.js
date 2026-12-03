@@ -1,20 +1,20 @@
 // Archivo generado con asistencia de IA (Antigravity / Claude) – Trazabilidad académica.
-// client_web/lobby_bots.js – Pre-sala de «Jugar con Bots» y de salas privadas (solo el creador):
-// añadir de 1 a 3 Bots (color libre + dificultad).
-// El servidor crea cada Bot como un cliente TCP propio (BOT_ADD / BOT_REMOVE).
+// client_web/lobby_bots.js – Pre-sala de «Jugar con Aliens» y de salas privadas (solo el creador):
+// añadir de 1 a 3 Aliens (color libre + dificultad).
+// El servidor crea cada Alien como un cliente TCP propio (BOT_ADD / BOT_REMOVE).
 "use strict";
 
 const Bots = {
   busy: false,     // BOT_ADD enviado, esperando la sala actualizada o un error
-  full: false,     // sin colores libres o ya hay 3 Bots
+  full: false,     // sin colores libres o ya hay 3 Aliens
   timer: null,
   // El botón se apaga con UI.setOff (sin `disabled`): así el siguiente clic llega
-  // aunque el cursor no se haya movido (Safari/Firefox), p. ej. al añadir 2 Bots seguidos.
+  // aunque el cursor no se haya movido (Safari/Firefox), p. ej. al añadir 2 Aliens seguidos.
   button(off, text) {
     UI.setOff($("btn-bot-add"), off);
     $("btn-bot-add").innerHTML = text ? esc(text) : `${Icons.svg("bot")}<span>Añadir</span>`;
   },
-  /** «Jugar con Bots»: el jugador; sala privada: solo su creador (el servidor lo valida). */
+  /** «Jugar con Aliens»: el jugador; sala privada: solo su creador (el servidor lo valida). */
   canManage(room) {
     return !!(room && room.bots_allowed) && (room.kind !== "private" || room.host === S.myUser);
   },
@@ -33,7 +33,7 @@ const Bots = {
   add() {
     if (Bots.busy) return;
     const color = $("bot-color").value;
-    if (Bots.full || !color) return UI.toast("La sala ya está completa (máximo 3 Bots y 4 jugadores)", "warn");
+    if (Bots.full || !color) return UI.toast("La sala ya está completa (máximo 3 Aliens y 4 jugadores)", "warn");
     Bots.busy = true;
     Bots.button(true, "Conectando…");
     App.send("BOT_ADD", {color, difficulty: $("bot-level").value});

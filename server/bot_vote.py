@@ -56,7 +56,7 @@ class BotVoteMixin:
         difficulty = str(p.get("difficulty", "normal"))
         with self._state_lock:
             if self.kind != "public":
-                error = "La votación de Bots es solo para las salas públicas"
+                error = "La votación de Aliens es solo para las salas públicas"
             elif self.game_started:
                 error = "La partida ya inició"
             elif difficulty not in DIFFICULTIES:
@@ -65,7 +65,7 @@ class BotVoteMixin:
                 error = "Ya hay una votación en curso"
             elif self._free_color() is None or self.bots.pending() \
                     or self.bots.count() >= MAX_BOTS:
-                error = "No hay puesto libre para otro Bot"
+                error = "No hay puesto libre para otro Alien"
             else:
                 error = None
                 self._vote_seq += 1
@@ -124,9 +124,9 @@ class BotVoteMixin:
 
     def _vote_add_bot(self, color: str | None, difficulty: str) -> None:
         error = self.bots.add(color, difficulty) if color else \
-            "No hay puesto libre para otro Bot"
+            "No hay puesto libre para otro Alien"
         if error:
-            self._bcast(make_msg("ERROR", {"reason": f"No se pudo añadir el Bot: {error}"}))
+            self._bcast(make_msg("ERROR", {"reason": f"No se pudo añadir el Alien: {error}"}))
 
     def _vote_close(self, status: str, reason: str = "") -> None:
         """(Con ``_state_lock``) difunde el resultado y cierra la votación."""

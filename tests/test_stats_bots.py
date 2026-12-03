@@ -29,7 +29,7 @@ def test_history_marks_bots():
     db = StatsDB(":memory:")
     db.save_match("Bot Estratega", PLAYERS)
     (row,) = db.match_history("juan")
-    assert row["participants"] == "🤖 Bot Estratega, 🤖 Bot Pacho, Juan"
+    assert row["participants"] == "Bot Estratega, Bot Pacho, Juan"
     assert row["won"] is False and row["winner"] == "Bot Estratega"
 
 

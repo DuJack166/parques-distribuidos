@@ -61,7 +61,7 @@ class BotManager:
                          if p["color"] not in self._bots)
             if len(self._bots) >= MAX_BOTS \
                     or humans + len(self._bots) >= MAX_PLAYERS:
-                return "La sala ya está completa (máximo 3 Bots y 4 jugadores)"
+                return "La sala ya está completa (máximo 3 Aliens y 4 jugadores)"
             taken = [p["username"] for p in players] + \
                 [b.bot_name for b in self._bots.values()]
             name = bot_name(difficulty, taken, srv.stats.user_exists)
@@ -76,7 +76,7 @@ class BotManager:
         if not bot.joined.wait(JOIN_TIMEOUT_S) or not bot.is_alive():
             self.remove(color)
             log.warning("Bot %s no pudo registrarse", name)
-            return "No se pudo conectar el Bot; inténtalo de nuevo"
+            return "No se pudo conectar el Alien; inténtalo de nuevo"
         log.info("Bot %s (%s, %s) en la sala", name, color, difficulty)
         return None
 

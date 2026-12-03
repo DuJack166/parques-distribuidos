@@ -123,7 +123,7 @@ class RoomsMixin:
                                for _ in range(CODE_LEN))
         room = self._new_room(f"{kind}-{seq}", kind,
                               f"Sala Privada {code}" if code
-                              else "Partida con Bots", code)
+                              else "Partida con Aliens", code)
         if not self._enter(session, room):
             with self._lock:
                 self.rooms.pop(room.room_id, None)
@@ -143,7 +143,7 @@ class RoomsMixin:
                      if r.bots.has_ticket(ticket)), None)
         if room is None or session["username"]:
             self._send(session, make_msg("AUTH_FAIL", {
-                "reason": "Ticket de Bot inválido"}))
+                "reason": "Ticket de Alien inválido"}))
             return
         session["username"] = auth.clean_username(p.get("username"))
         if room.join(session, str(p.get("color", "")), ticket) is not None:

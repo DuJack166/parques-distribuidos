@@ -84,7 +84,7 @@ def test_all_screens_exist():
                  "private", "room", "instructions", "options"):
         assert f'id="view-{view}"' in html, view
     for label in ("Registrarse", "Iniciar Sesión", "Jugar en Sala Pública",
-                  "Jugar en Sala Privada", "Jugar con Bots", "Crear Sala",
+                  "Jugar en Sala Privada", "Jugar con Aliens", "Crear Sala",
                   "Unirse a una Sala", "Audio y controles", "Movimiento de fichas",
                   "Cerrar sesión", "Iniciar Partida"):
         assert label in html, label
