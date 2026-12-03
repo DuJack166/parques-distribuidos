@@ -29,7 +29,7 @@ document.getElementById("game").insertAdjacentHTML("beforeend", `
           <div class="hud-kicker"><span data-icon="chat"></span>Chat de la partida</div>
           <ul id="chat-log" aria-live="polite"></ul>
           <form id="chat-form" class="chat-form" autocomplete="off">
-            <input id="chat-input" maxlength="200" placeholder="Escríbele a los jugadores o a un Bot…" aria-label="Mensaje de chat">
+            <input id="chat-input" maxlength="200" placeholder="Escríbele a los jugadores…" aria-label="Mensaje de chat">
             <button class="accent-btn" type="submit">Enviar</button>
           </form>
         </div>

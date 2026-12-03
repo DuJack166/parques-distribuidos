@@ -23,7 +23,7 @@ const Chat = {
   add(p) {
     if (this.seen.has(p.id)) return;   // mensaje repetido
     this.seen.add(p.id);
-    const cls = p.kind === "bot" ? "bot" : p.username === S.myUser ? "me" : "";
+    const cls = p.username === S.myUser ? "me" : "";   // los Bots se ven como un jugador más
     const html = `${dot(p.color)}<b>${esc(p.username)}:</b> <span>${esc(p.text)}</span>`;
     for (const id of this.logs) {
       const ul = $(id), li = document.createElement("li");

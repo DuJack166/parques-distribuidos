@@ -64,7 +64,7 @@ class BotManager:
                 return "La sala ya está completa (máximo 3 Bots y 4 jugadores)"
             taken = [p["username"] for p in players] + \
                 [b.bot_name for b in self._bots.values()]
-            name = bot_name(difficulty, taken)
+            name = bot_name(difficulty, taken, srv.stats.user_exists)
             ticket = secrets.token_urlsafe(24)
             self._tickets[ticket] = {"username": name, "color": color,
                                      "difficulty": difficulty}

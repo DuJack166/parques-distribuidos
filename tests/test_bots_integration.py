@@ -115,11 +115,11 @@ class TestLobbyBots:
         add_bot(human, "green", "hard", 1)
         add_bot(human, "blue", "normal", 2)
         players = {p["color"]: p for p in human.lobby()["players"]}
-        assert players["green"]["username"] == "Bot Estratega"
+        assert players["green"]["username"] == "Javier"
         assert players["green"]["bot"] == "hard" and players["blue"]["bot"] == "normal"
         assert players["red"]["bot"] is None
         slot = next(s for s in human.lobby()["slots"] if s["color"] == "blue")
-        assert slot == {"color": "blue", "username": "Bot Pacho", "bot": "normal"}
+        assert slot == {"color": "blue", "username": "Carlos", "bot": "normal"}
         human.send("BOT_REMOVE", {"color": "green"})
         assert wait_for(lambda: human.lobby().get("bots") == 1)
         assert "green" not in human.lobby()["taken_colors"]
@@ -187,7 +187,7 @@ class TestLobbyBots:
     def test_other_rooms_do_not_see_the_bots(self, server, room, human):
         add_bot(human, "green", "hard", 1)
         assert all(r["count"] == 0 for r in server.rooms_state()["rooms"])
-        assert room.summary()["players"] == ["Juan", "Bot Estratega"]
+        assert room.summary()["players"] == ["Juan", "Javier"]
 
 
 class TestFullGame:
@@ -201,7 +201,7 @@ class TestFullGame:
         assert over["reason"] == "meta" and over["winner"]
         assert over["positions"][over["color"]] == [100] * 4
         assert {l["username"] for l in over["bot_lines"]} == \
-            {"Bot Estratega", "Bot Pacho"}
+            {"Javier", "Carlos"}
         # Berkeley incluyó a los Bots; todos pasaron por el tiro inicial
         assert human.of("SYNC_RESULT")[0]["source"] == "local (prueba)"
         assert len(human.of("TURN_ORDER")[0]["order"]) == 3
@@ -209,13 +209,13 @@ class TestFullGame:
         assert not human.of("MOVE_FAIL")
         # chat: los Bots saludaron y comentaron por el mismo socket TCP
         chat = human.of("CHAT_MSG")
-        assert {c["username"] for c in chat} >= {"Bot Estratega", "Bot Pacho"}
+        assert {c["username"] for c in chat} >= {"Javier", "Carlos"}
         assert all(c["kind"] == "bot" for c in chat)
         # recomendación privada del motor Difícil para el humano
         assert human.of("RECOMMENDATION")[0]["engine"]["name"]
         # estadísticas: cuenta para el humano; los Bots no entran al ranking
         hist = server.stats.match_history("Juan")
-        assert len(hist) == 1 and "🤖 Bot Pacho" in hist[0]["participants"]
+        assert len(hist) == 1 and "🤖 Carlos" in hist[0]["participants"]
         assert hist[0]["won"] == (over["winner"] == "Juan")
         assert server.stats.player_stats("Juan")["total_matches"] == 1
         assert all(r["username"] == "Juan" for r in server.stats.top_winners())

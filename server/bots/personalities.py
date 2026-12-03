@@ -25,7 +25,7 @@ class Personality:
 
 NORMAL = Personality(
     difficulty="normal", label="Normal",
-    names=("Pacho", "Lucho", "Mechas"),
+    names=("Juan", "Carlos", "Lucía"),
     style=("oportunista, relajado y bromista; habla como un amigo colombiano "
            "en una tarde de parqués, celebra la suerte y se ríe de sí mismo."),
     lines={
@@ -60,7 +60,7 @@ NORMAL = Personality(
 
 HARD = Personality(
     difficulty="hard", label="Difícil",
-    names=("Estratega", "Gambito", "Maestra"),
+    names=("Javier", "Valentina", "Andrés"),
     style=("fría, analítica y muy competitiva; habla con seguridad de sus "
            "cálculos y planes (sin dar cifras) y respeta al rival sin dejar "
            "de retarlo."),
@@ -96,14 +96,17 @@ HARD = Personality(
 PERSONALITIES = {"normal": NORMAL, "hard": HARD}
 
 
-def bot_name(difficulty: str, taken) -> str:
-    """Primer nombre libre para un Bot de esa dificultad."""
+def bot_name(difficulty: str, taken, exists=None) -> str:
+    """Primer nombre de persona libre para un Bot (sin prefijo «Bot»: en la
+    partida se ve como un jugador más).  *exists(name)*: ¿ya es una cuenta?"""
     used = {str(n).casefold() for n in taken}
-    pool = PERSONALITIES[difficulty].names
-    for name in pool:
-        if (BOT_PREFIX + name).casefold() not in used:
-            return BOT_PREFIX + name
-    return f"{BOT_PREFIX}{pool[0]} {len(used) + 1}"
+    pool = PERSONALITIES[difficulty].names + tuple(
+        n for d, pers in PERSONALITIES.items() if d != difficulty for n in pers.names)
+    free = [n for n in pool if n.casefold() not in used]
+    for name in free:
+        if exists is None or not exists(name):
+            return name
+    return f"{(free or pool)[0]} {len(used) + 1}"
 
 
 def is_reserved_name(username: str) -> bool:
